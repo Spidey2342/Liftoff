@@ -11,6 +11,7 @@ import PackGrid from '../components/PackGrid';
 import TrackerCard from '../components/TrackerCard';
 import Flight from '../home/Flight';
 import LogPanel from '../home/LogPanel';
+import PromiseCard from '../home/PromiseCard';
 import { useHome } from '../home/useHome';
 import { freshRecap } from '../home/week';
 import { localDay, statusOf, toLabel } from '../lib/trackers';
@@ -121,6 +122,7 @@ export default function AppHome() {
           </Link>
         )}
         <Flight altitude={rewards.altitude} hint={nextUp(trackers)} />
+        <PromiseCard promise={rewards.promise} covered={rewards.streaks.filter((s) => s.current > 1 && s.covered.includes(1)).flatMap((s) => trackers.find((t) => t.id === s.trackerId && !t.todayLogs.length)?.name ?? [])} />
 
         <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
           <div className={`grid grid-cols-2 gap-2.5 sm:gap-3 ${trackers.length > 3 ? 'sm:grid-cols-3' : ''}`}>

@@ -11,7 +11,7 @@ export default function AuthLayout({ word, title, intro, children, footer }: { w
       <title>{title}</title>
       <header className="shell flex min-h-20 items-center"><Link to="/" aria-label="Home" className="flex min-h-11 items-center"><Logo /></Link></header>
       <HeatWord text={word} steadyCols={45} />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-24 mx-auto h-[44rem] max-w-5xl" style={{ background: 'radial-gradient(closest-side, color-mix(in oklab, var(--accent) 26%, transparent), transparent)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-24 mx-auto h-[44rem] max-w-5xl opacity-26" style={{ background: 'radial-gradient(closest-side, var(--accent), transparent)' }} />
       <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: 0.2, duration: 0.8 }}
         className="glass glass-blur mx-auto mt-5 w-[min(29rem,100%-2rem)] rounded-[2.25rem] p-6 sm:p-9">
         <h1 className="display text-[2rem] sm:text-[2.4rem]">{title}</h1>

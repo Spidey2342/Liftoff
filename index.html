@@ -10,6 +10,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // If the app can't start at all, say why instead of showing a blank page.
+      addEventListener('error', function (e) {
+        var root = document.getElementById('root');
+        if (root.firstChild || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+        root.innerHTML = '<p style="font:18px/1.5 system-ui,sans-serif;color:#fff;max-width:26em;margin:20vh auto;padding:0 24px">Liftoff couldn\u2019t start. Refresh the page, or update your browser if this keeps happening.</p>';
+      }, true);
+    </script>
+    <noscript><p style="color:#fff;padding:24px">Liftoff needs JavaScript to run.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

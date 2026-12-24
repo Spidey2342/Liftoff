@@ -71,11 +71,11 @@ export function useHome() {
       const res = await trackerApi.log(t.id, { id: logId, value });
       const { earned } = res;
       say({
-        text: earned.badges.length ? `New ${earned.badges.length > 1 ? 'badges' : 'badge'}: ${earned.badges.join(', ')}` : earned.goalReached ? `${t.name}: goal hit!` : earned.levelUp ? `Level ${res.rewards.level} reached`
+        text: earned.badges.length ? `New ${earned.badges.length > 1 ? 'badges' : 'badge'}: ${earned.badges.join(', ')}` : earned.promiseKept ? 'Weekly promise kept!' : earned.goalReached ? `${t.name}: goal hit!` : earned.levelUp ? `Level ${res.rewards.level} reached`
           : earned.overLimit ? `${t.name} is over its limit` : `${t.name} logged, +${earned.points} points`,
         undo: { trackerId: t.id, logId, value },
       });
-      if (earned.goalReached || earned.levelUp || earned.badges.length) {
+      if (earned.promiseKept || earned.goalReached || earned.levelUp || earned.badges.length) {
         confetti({
           particleCount: 140, spread: 90, startVelocity: 44, scalar: 0.9, shapes: ['square'], colors: [t.color, '#ffffff', '#ffd338', '#38cdf0'],
           origin: from ? { x: (from.left + from.width / 2) / innerWidth, y: from.top / innerHeight } : undefined, disableForReducedMotion: true,

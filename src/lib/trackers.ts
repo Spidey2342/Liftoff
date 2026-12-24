@@ -84,7 +84,8 @@ function habit(id: string, streak: number, chance: number, value: () => number =
   const rand = rng(id);
   return Array.from({ length: WEEKS * 7 }, (_, i) => {
     if (i > TODAY) return null;
-    if (i === TODAY || i === TODAY - streak - 1) return 0;
+    // Three quiet days end the streak before it, whatever protection says.
+    if (i === TODAY || (i < TODAY - streak && i >= TODAY - streak - 3)) return 0;
     if (i >= TODAY - streak) return value();
     return rand() < chance ? value() : 0;
   });
@@ -141,12 +142,27 @@ function aggregate(t: DemoTracker, values: (number | null)[]) {
   return t.type === 'rating' ? (real.length ? sum / real.length : 0) : sum;
 }
 
-export function streakOf(days: (number | null)[]) {
-  let i = days[TODAY] ? TODAY : TODAY - 1;
-  let n = 0;
-  while (i >= 0 && days[i]) { n++; i--; }
-  return n;
+/**
+ * Streaks with protection: one missed day in each Monday-to-Sunday week doesn't break a streak.
+ * Only logged days are counted, so a covered day keeps the streak alive without adding to it.
+ * `last` is the final day to look at. Unless it's over, an empty last day isn't a miss yet.
+ */
+export function streaksOf(days: (number | null)[], last = TODAY, isOver = false) {
+  let current = 0, best = 0, startedAt = -1, usedWeek = -1;
+  let covered: number[] = [];
+  for (let i = 0; i <= last; i++) {
+    const week = Math.floor(i / 7); // days always start on a Monday
+    if (days[i]) { if (!current++) startedAt = i; best = Math.max(best, current); }
+    else if (i === last && !isOver) break;
+    else if (current && usedWeek !== week) { usedWeek = week; covered.push(i); }
+    else {
+      if (current) for (let d = i - 1; covered[covered.length - 1] === d; d--) covered.pop(); // it didn't help after all
+      current = 0;
+    }
+  }
+  return { current, best, startedAt: current ? startedAt : -1, covered, passLeft: usedWeek !== Math.floor(last / 7) };
 }
+export const streakOf = (days: (number | null)[]) => streaksOf(days).current;
 
 export function currentOf(t: DemoTracker) {
   if (t.type === 'streak' || t.type === 'yesno') return streakOf(t.days);
@@ -200,7 +216,7 @@ export function statusOf(t: DemoTracker, c = currentOf(t)) {
   }
   if (t.type === 'number') return t.direction === 'down' ? `${c}, limit ${t.target}` : `${c} of ${t.target}`;
   if (t.type === 'streak') return `${c} of ${t.target} days`;
-  if (t.type === 'yesno') return `${c} days in a row`;
+  if (t.type === 'yesno') return `${c} day streak`;
   if (t.type === 'rating') return c ? `${c.toFixed(1)} average` : 'No ratings yet';
   return `${t.daysLeft} days to go`;
 }

@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router';
 import { recapQuery, type Recap as RecapData } from '../api/recap';
 import { ICONS } from '../api/trackers';
+import { mix } from '../lib/color';
 import { textLink } from '../auth/AuthLayout';
 import { useSession } from '../auth/useAuth';
 import PixelText from '../components/PixelText';
@@ -32,7 +33,7 @@ function WeekGrid({ r }: { r: RecapData }) {
               <span className="order-last col-span-2 grid grid-cols-7 gap-1.5 sm:order-none sm:col-span-1" role="img" aria-label={`Logged on ${t.days.filter(Boolean).length} days`}>
                 {t.days.map((v, d) => (
                   <span key={d} className={`h-8 rounded-[9px] sm:h-9 ${v === null ? 'border border-dashed border-white/20' : 'bg-white/8'}`}>
-                    {!!v && <motion.span className="block size-full rounded-[inherit]" style={{ background: `color-mix(in oklab, ${t.color} ${40 + v * 60}%, #131417)`, boxShadow: v > 0.8 ? `0 0 16px ${t.color}77` : undefined }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.25 + d * 0.13 + row * 0.03, type: 'spring', bounce: 0.5 }} />}
+                    {!!v && <motion.span className="block size-full rounded-[inherit]" style={{ background: mix(t.color, 40 + v * 60, '#131417'), boxShadow: v > 0.8 ? `0 0 16px ${t.color}77` : undefined }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.25 + d * 0.13 + row * 0.03, type: 'spring', bounce: 0.5 }} />}
                   </span>
                 ))}
               </span>
@@ -67,6 +68,7 @@ function Week({ r }: { r: RecapData }) {
           <PixelText text={String(total)} className="h-32 max-w-full sm:h-48" />
           <h2 id="lit" className="display mt-6 text-3xl">{total === 1 ? 'square' : 'squares'} lit</h2>
           <p className="mt-2 text-white/85">Out of {r.trackers.length * r.squares.filter((v) => v !== null).length} you could have</p>
+          {r.promise && <p className="mt-1 font-semibold">{r.promise.done >= r.promise.days ? `Promise kept: ${r.promise.done} days, you said ${r.promise.days}` : `${r.promise.done} of the ${r.promise.days} days you promised`}</p>}
         </div>
         <WeekGrid r={r} />
       </motion.section>

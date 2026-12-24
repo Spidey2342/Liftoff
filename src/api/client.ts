@@ -12,7 +12,7 @@ export class ApiError extends Error {
   constructor(public code: string, message: string) { super(message); }
 }
 
-export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     if (USING_DEMO_DATA) await mocksReady();

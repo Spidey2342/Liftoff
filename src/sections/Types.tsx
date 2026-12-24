@@ -80,7 +80,7 @@ function Streak() {
       </div>
       <div className="mt-5 flex gap-1.5">
         {Array.from({ length: 6 }, (_, i) => <motion.span key={i} aria-hidden initial={{ opacity: 0.15 }} whileInView={{ opacity: 0.45 + i * 0.11 }} viewport={{ once: true }} transition={{ delay: 0.3 + i * 0.09 }} className="h-12 flex-1 rounded-xl bg-[var(--c)]" />)}
-        <motion.button whileTap={{ scale: 0.9 }} aria-pressed={today} onClick={() => setToday(!today)} className={`h-12 flex-[2.2] rounded-xl text-sm font-bold transition-colors ${today ? 'bg-[color-mix(in_oklab,var(--c)_45%,white)] text-[#0b0c0e] shadow-[0_0_26px_var(--c)]' : 'border border-dashed border-white/60'}`}>{today ? 'Kept' : 'Today'}</motion.button>
+        <motion.button whileTap={{ scale: 0.9 }} aria-pressed={today} onClick={() => setToday(!today)} className={`h-12 flex-[2.2] rounded-xl text-sm font-bold transition-colors ${today ? 'bg-[#ffb2be] text-[#0b0c0e] shadow-[0_0_26px_var(--c)]' : 'border border-dashed border-white/60'}`}>{today ? 'Kept' : 'Today'}</motion.button>
       </div>
     </>
   );

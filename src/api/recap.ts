@@ -22,6 +22,8 @@ export interface Recap {
   /** Squares lit per day (trackers logged that day), Monday first. null for days to come. */
   squares: (number | null)[];
   squaresBefore: number[];
+  /** The weekly promise in force that week, and how many days were logged. */
+  promise: { days: number; done: number } | null;
   trackers: RecapRow[];
   cards: RecapCard[];
 }

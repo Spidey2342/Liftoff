@@ -42,6 +42,7 @@ All of these need a signed-in user, and answer `401 signed_out` without one. A u
 | `GET /trackers` | | `200 { trackers }` | |
 | `GET /me/rewards` | | `200 rewards` | |
 | `GET /me/recap?week=` | | `200 recap`. `week` is a Monday, `YYYY-MM-DD` | `404 not_found` |
+| `PUT /me/promise` | `days`, 1 to 7, or `null` to stop | `200 rewards` | `422 invalid_input` |
 | `POST /trackers` | tracker input | `201 { tracker }` | `422 invalid_input` |
 | `PATCH /trackers/:id` | tracker input | `200 { tracker }`, history kept | `404`, `422 invalid_input` |
 | `DELETE /trackers/:id` | | `204`. Its logs go too, but the points earned stay | `404` |
@@ -76,15 +77,15 @@ Names are up to 40 characters, and `type` can't change after creation. `icon` an
 
 - **Money** is whole pesewas: `620000` is GHS 6,200.
 - **`history`** is one total per day, oldest first, **ending today**, at least 196 days (28 weeks). Fill quiet days with `0`.
-- **`current`** by type: money and number, this calendar month's total; rating, this month's average; streak and yesno, days in a row; countdown, days left.
+- **`current`** by type: money and number, this calendar month's total; rating, this month's average; streak and yesno, the current streak; countdown, days left.
 - **`progress`** is 0 to 1. For `"direction": "down"`, `target` is a limit: progress stays 1 until it is passed, then falls.
 - **`step`** is what one tap records.
 - **Once a day:** yesno, streak, countdown and rating take one log a day.
 - **Log ids come from the app.** If the same `id` arrives twice, return the same result without counting it again.
 - **Days follow the user's `timeZone`**, so 11:30pm counts for that evening.
-- **`rewards`** is `{ points, level, pointsPerLevel, altitude, streaks, badges }`. `altitude` is 0 to 1, the average progress, and sets how high the rocket flies. The demo gives 10 points a log and a level every 100.
-- **`earned`** is `{ points, levelUp, goalReached, overLimit, badges }`, where `badges` lists the names just unlocked. It tells the app when to celebrate, so send `true` only on the log that caused it.
-- **`streaks`** is `{ trackerId, current, best }` for every tracker without a limit. A streak is days in a row with a log. If today has no log yet, count up to yesterday: the day isn't over.
+- **`rewards`** is `{ points, level, pointsPerLevel, altitude, streaks, badges, promise }`. `altitude` is 0 to 1, the average progress, and sets how high the rocket flies. The demo gives 10 points a log and a level every 100.
+- **`earned`** is `{ points, levelUp, goalReached, overLimit, promiseKept, badges }`, where `badges` lists the names just unlocked. It tells the app when to celebrate, so send `true` only on the log that caused it.
+- **`streaks`** is `{ trackerId, current, best, began, covered, passLeft }` for every tracker without a limit. A streak counts days with a log. **One missed day in each Monday-to-Sunday week is covered**: it doesn't break the streak or add to it. A second miss in the same week ends it. `streaksOf` in `src/lib/trackers.ts` is the exact rule. If today has no log yet, count up to yesterday: the day isn't over.
 - **`badges`** lists all of them, earned or not: `{ id, name, text, earnedAt, now, target }`. `earnedAt` is `null` until earned. The rules are in `src/mocks/badges.ts`. A badge stays once earned, unless the log that earned it is undone.
 
 ## Weekly recap
@@ -98,3 +99,10 @@ Types are in `src/api/recap.ts`, and the demo rules and wording are in `src/mock
 - **`previous` and `next`** are Mondays, or `null` when there is nothing to show.
 - **`canShare`** must be `false` if any private tracker went into a card, totals included. The share picture is drawn in the browser from non-private trackers only.
 - **`big`** is drawn in pixels: digits, capitals and full stops only.
+
+## Weekly promise
+
+- **`promise`** in `rewards` is `{ days, week, done, weeks }`. Any log on any tracker makes that day count.
+- **Changing it** counts from this week's Monday. Keep the old value for earlier weeks, so past recaps don't change.
+- **`weeks`** is how many were kept in a row. A current week that isn't kept yet doesn't reset it.
+- **`earned.promiseKept`** is `true` only on the log that met the promise.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircleIcon, DownloadSimpleIcon, SignOutIcon, TrashIcon } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
@@ -120,7 +121,8 @@ function DeleteAccount({ user }: { user: User }) {
   return (
     <>
       <button onClick={() => { form.reset(); remove.reset(); dialog.current?.showModal(); }} className="btn text-[#ff9aab] ring-1 ring-[#ff5470]/50 ring-inset hover:bg-[#ff5470]/14"><TrashIcon weight="fill" size={19} aria-hidden />Delete account</button>
-      <dialog ref={dialog} aria-labelledby="delete-title" onCancel={(e) => { if (busy) e.preventDefault(); }} className="glass m-auto w-[min(28rem,100%-2rem)] rounded-[2rem] bg-[#131418] p-7 text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      {/* On <body>, so the fallback for older browsers isn't trapped inside a fading section. */}
+      {createPortal(<dialog ref={dialog} aria-labelledby="delete-title" onCancel={(e) => { if (busy) e.preventDefault(); }} className="glass m-auto w-[min(28rem,100%-2rem)] rounded-[2rem] bg-[#131418] p-7 text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm">
         <h2 id="delete-title" className="text-2xl font-bold">Delete your account?</h2>
         <p className="mt-3 text-white/85">Your trackers, history, points and badges all go, and nobody can bring them back.</p>
         <form noValidate onSubmit={form.submit((v) => remove.mutate(v))} className="mt-5 grid gap-4">
@@ -131,7 +133,7 @@ function DeleteAccount({ user }: { user: User }) {
             <button type="submit" disabled={busy} className="btn bg-[#ff5470] px-4 text-[#14060a] disabled:opacity-70">{busy ? 'Deleting' : 'Delete account'}</button>
           </div>
         </form>
-      </dialog>
+      </dialog>, document.body)}
     </>
   );
 }

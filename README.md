@@ -33,3 +33,9 @@ Open the address it prints. On the sign-in page, **Use the demo account** gives 
 | `src/mocks` | The demo backend, to be replaced by the real one |
 
 Built with React, TypeScript, Vite, Tailwind, Motion, three.js and Mock Service Worker.
+
+## Older browsers
+
+Supported from Chrome 88, Edge 88, Firefox 85 and Safari 14.1 (iOS 14.5), all from about early 2021. `vite.config.ts` rewrites the styling for them, `src/compat.ts` adds missing features, and the end of `src/index.css` holds the visual fallbacks. For colour mixing in components use `src/lib/color.ts` instead of CSS `color-mix()`.
+
+The styling rewrite only runs in builds, so check older browsers with `npm run build` and `npx vite preview`.

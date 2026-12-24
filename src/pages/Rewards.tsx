@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FlameIcon } from '@phosphor-icons/react';
+import { FlameIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { ICONS, type Rewards as RewardsData } from '../api/trackers';
 import { textLink } from '../auth/AuthLayout';
 import PixelBadge, { badgeColor } from '../components/PixelBadge';
 import PixelText from '../components/PixelText';
+import { mix } from '../lib/color';
 import { rewardsQuery, trackersQuery } from '../home/useHome';
 
 /** Every level is a bit further from the ground. */
@@ -52,9 +53,10 @@ function Streaks({ r }: { r: RewardsData }) {
   return (
     <section aria-labelledby="streaks" className="mt-16">
       <h2 id="streaks" className="display text-[clamp(1.8rem,3.4vw,2.8rem)]">Streaks</h2>
+      <p className="mt-3 flex items-start gap-2.5 text-lg text-white/85"><ShieldCheckIcon weight="fill" size={24} className="mt-0.5 shrink-0 text-accent" aria-hidden />Miss one day a week and your streak survives. It picks up where you left it.</p>
       {rows.length === 0 ? <p className="mt-4 text-lg text-white/80">Streaks start with a tracker. <Link to="/app/trackers/new" className={textLink}>Build one</Link></p> : (
         <ul className="mt-6 grid gap-3 md:grid-cols-2">
-          {rows.map(({ tracker: t, current, best }, i) => {
+          {rows.map(({ tracker: t, current, best, began, covered, passLeft }, i) => {
             const I = ICONS[t.icon], last = t.history.slice(-14);
             return (
               <motion.li key={t.id} {...drop(i % 4)} className="glass tint rounded-[1.75rem] p-5" style={{ '--c': t.color } as React.CSSProperties}>
@@ -63,10 +65,17 @@ function Streaks({ r }: { r: RewardsData }) {
                   <h3 className="min-w-0 truncate text-lg font-semibold">{t.name}</h3>
                   <span className="figure ml-auto flex shrink-0 items-center gap-1.5 text-2xl">{current > 0 && <FlameIcon weight="fill" size={24} color={t.color} aria-hidden />}{current}<span className="text-base font-medium tracking-normal text-white/80">{current === 1 ? 'day' : 'days'}</span></span>
                 </div>
-                <div className="mt-4 flex gap-1.5" role="img" aria-label={`Logged on ${last.filter(Boolean).length} of the last 14 days`}>
-                  {last.map((v, n) => <span key={n} className="h-7 flex-1 rounded-[7px]" style={{ background: v ? `color-mix(in oklab, var(--c) ${last.length - n <= current + (last.at(-1) ? 0 : 1) ? 100 : 48}%, #131417)` : 'rgb(255 255 255 / 0.08)', boxShadow: n === 13 ? '0 0 0 1.5px color-mix(in oklab, var(--c) 70%, white)' : undefined }} />)}
+                <div className="mt-4 flex gap-1.5" role="img" aria-label={`Logged on ${last.filter(Boolean).length} of the last 14 days${covered.length ? `, with ${days(covered.length)} covered` : ''}`}>
+                  {last.map((v, n) => {
+                    const ago = 13 - n, saved = covered.includes(ago), live = began !== null && ago <= began;
+                    return (
+                      <span key={n} className="grid h-7 flex-1 place-items-center rounded-[7px]" style={{ background: v ? (live ? t.color : mix(t.color, 48, '#131417')) : 'rgb(255 255 255 / 0.08)', boxShadow: ago === 0 ? `0 0 0 1.5px ${mix(t.color, 70, '#ffffff')}` : saved ? `inset 0 0 0 1.5px ${mix(t.color, 60, '#131417')}` : undefined }}>
+                        {saved && <ShieldCheckIcon weight="fill" size={14} color={t.color} />}
+                      </span>
+                    );
+                  })}
                 </div>
-                <p className="mt-3 text-sm text-white/80">{current > 0 && !last.at(-1) ? `Log today to make it ${days(current + 1)}. ` : ''}{best > current ? `Best: ${days(best)}.` : best > 0 ? 'This is your best yet.' : 'Log today to start one.'}</p>
+                <p className="mt-3 text-sm text-white/80">{current > 0 && !last.at(-1) ? `Log today to make it ${days(current + 1)}. ` : ''}{best > current ? `Best: ${days(best)}.` : best > 0 ? 'This is your best yet.' : 'Log today to start one.'}{current > 1 && !passLeft ? ' This week’s missed day is used up.' : ''}</p>
               </motion.li>
             );
           })}

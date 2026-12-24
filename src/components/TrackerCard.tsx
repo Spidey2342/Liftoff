@@ -2,6 +2,7 @@ import { CheckCircleIcon, LockSimpleIcon } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { TODAY, actionOf, heatOf, oncePerDay, statusOf, type DemoTracker } from '../lib/trackers';
+import { fade } from '../lib/color';
 import HeatGrid from './HeatGrid';
 
 interface Props { tracker: DemoTracker; status?: string; isOpen: boolean; onSelect: () => void; onLog: (value: number, from: DOMRect) => void }
@@ -28,7 +29,7 @@ export default function TrackerCard({ tracker: t, status = statusOf(t), isOpen, 
         </span>
         <span className="mt-0.5 flex items-center gap-1 px-0.5 text-[0.7rem] sm:px-1.5 sm:text-[0.8rem] text-white/70"><span className="truncate">{status}</span>{t.isPrivate && <LockSimpleIcon weight="fill" size={13} className="ml-auto shrink-0 text-white/55" aria-label="Private" />}</span>
       </button>
-      <div className="my-2.5"><HeatGrid heat={heat} tick={t.tapsToday} label={`${t.name}: daily activity for recent weeks`} /></div>
+      <div className="my-2.5"><HeatGrid heat={heat} color={t.color} tick={t.tapsToday} label={`${t.name}: daily activity for recent weeks`} /></div>
       <div className="relative z-10 mt-auto">
         {t.type === 'rating' && !done ? (
           <div role="group" aria-label={`Rate ${t.name}`} className="flex min-h-11 overflow-hidden rounded-full bg-white/80 text-sm font-semibold text-[#0b0c0e] shadow-[inset_0_1px_0_#fff]">
@@ -37,10 +38,10 @@ export default function TrackerCard({ tracker: t, status = statusOf(t), isOpen, 
             ))}
           </div>
         ) : (
-        <motion.button whileTap={{ scale: 0.95 }} disabled={done} onClick={(e) => onLog(t.step, e.currentTarget.getBoundingClientRect())}
+        <motion.button whileTap={{ scale: 0.95 }} disabled={done} style={t.tapsToday ? { backgroundColor: fade(t.color, 24) } : undefined} onClick={(e) => onLog(t.step, e.currentTarget.getBoundingClientRect())}
           aria-label={done ? `${t.name}: done today` : `${actionOf(t)}: ${t.name}`}
           className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-2 text-sm font-semibold transition-colors ${t.tapsToday
-            ? 'bg-[color-mix(in_oklab,var(--c)_24%,transparent)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]'
+            ? 'text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]'
             : 'bg-white/80 text-[#0b0c0e] shadow-[inset_0_1px_0_#fff] hover:bg-white'}`}>
           {t.tapsToday ? <><CheckCircleIcon weight="fill" size={20} aria-hidden />{done ? (t.type === 'rating' ? `Rated ${t.days[TODAY]} of 5` : 'Done today') : `× ${t.tapsToday}`}</> : actionOf(t)}
         </motion.button>

@@ -46,7 +46,7 @@ export default function AppPreview() {
           <motion.div className="absolute inset-y-0 left-0 w-[calc(100%-1.5rem)] origin-left" initial={false}>
             <motion.div className="absolute inset-y-0 left-0" initial={{ width: '0%' }} whileInView={{ width: `${pct}%` }} viewport={{ once: false }} transition={{ type: 'spring', bounce: 0.35, duration: 1.4 }}>
               <span className="absolute inset-y-0 left-0 my-auto h-1.5 w-full rounded-full bg-gradient-to-r from-transparent to-accent" />
-              <RocketMark className="absolute top-1/2 right-0 h-7 w-auto translate-x-1/3 -translate-y-1/2" />
+              <RocketMark className="absolute top-1/2 right-0 h-7 w-auto [transform:translate(33.33%,-50%)]" />
             </motion.div>
           </motion.div>
         </div>

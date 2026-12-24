@@ -1,3 +1,4 @@
+import { fade } from '../lib/color';
 import { useRef } from 'react';
 import { ArrowDownIcon } from '@phosphor-icons/react';
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
@@ -40,7 +41,7 @@ export default function Hero() {
         <div aria-hidden className="pointer-events-none absolute -inset-x-40 -inset-y-10">
           {trackers.map((t, i) => (
             <span key={i} className="absolute size-[46rem] rounded-full transition-[--blob] duration-700"
-              style={{ left: `${[2, 52, 20, 62][i]}%`, top: `${[-14, -8, 40, 38][i]}%`, background: `radial-gradient(closest-side, color-mix(in oklab, ${t.color} 34%, transparent), transparent)` }} />
+              style={{ left: `${[2, 52, 20, 62][i]}%`, top: `${[-14, -8, 40, 38][i]}%`, background: `radial-gradient(closest-side, ${fade(t.color, 34)}, transparent)` }} />
           ))}
         </div>
         <motion.div style={{ rotateX, scale, transformOrigin: '50% 0%' }}><AppPreview /></motion.div>

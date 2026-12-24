@@ -55,7 +55,7 @@ export default function Rocket() {
     <section ref={section} id="rocket" className="relative h-[380vh]">
       <div className="sticky top-0 h-svh overflow-hidden">
         <canvas ref={canvas} aria-hidden className={`absolute inset-0 size-full ${failed ? 'hidden' : ''}`} />
-        {failed && <RocketMark className="absolute top-1/3 right-[8%] w-[40vw] -rotate-60" />}
+        {failed && <RocketMark className="absolute top-1/3 right-[8%] w-[40vw] [transform:rotate(-60deg)]" />}
         <div aria-hidden className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-ink to-transparent" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
         <div className="shell relative flex h-full items-end pb-16 lg:items-center lg:pb-0">

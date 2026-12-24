@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon, CheckCircleIcon, CurrencyCircleDollarIcon, FlameIcon, HashIcon, HourglassMediumIcon, LockSimpleIcon, SmileyIcon, TrashIcon, type Icon,
@@ -213,18 +214,18 @@ function Form({ existing, all }: { existing?: ApiTracker; all: ApiTracker[] }) {
             <Switch on={isPrivate} />
           </button>
 
-          <div aria-hidden inert className="mx-auto w-full max-w-72 lg:hidden">{card}</div>
+          <div aria-hidden inert className="pointer-events-none mx-auto w-full max-w-72 lg:hidden">{card}</div>
           {problem && <FormError>{problem.message}</FormError>}
           <Submit busy={save.isPending}>{existing ? 'Save changes' : 'Create tracker'}</Submit>
           {existing && <button type="button" onClick={() => confirm.current?.showModal()} className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold text-[#ff9aab] hover:bg-[#ff5470]/14"><TrashIcon weight="fill" size={18} aria-hidden />Delete tracker</button>}
         </form>
 
-        <aside aria-hidden inert className="max-lg:hidden lg:sticky lg:top-6">
+        <aside aria-hidden inert className="pointer-events-none max-lg:hidden lg:sticky lg:top-6">
           {card}
         </aside>
       </div>
 
-      {existing && (
+      {existing && createPortal(
         <dialog ref={confirm} aria-labelledby="delete-title" className="glass m-auto w-[min(27rem,100%-2rem)] rounded-[2rem] bg-[#131418] p-7 text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm">
           <h2 id="delete-title" className="text-2xl font-bold">Delete {existing.name}?</h2>
           <p className="mt-3 text-white/80">Its whole history goes too, and you can’t undo this. You keep the points you earned.</p>
@@ -232,7 +233,7 @@ function Form({ existing, all }: { existing?: ApiTracker; all: ApiTracker[] }) {
             <button autoFocus onClick={() => confirm.current?.close()} className="btn bg-white/12 hover:bg-white/20">Keep it</button>
             <button onClick={() => remove.mutate()} disabled={remove.isPending} className="btn bg-[#ff5470] text-[#14060a] disabled:opacity-70">Delete tracker</button>
           </div>
-        </dialog>
+        </dialog>, document.body,
       )}
     </main>
   );

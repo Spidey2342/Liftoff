@@ -33,5 +33,10 @@
     "workerDirectory": [
       "public"
     ]
+  },
+  "devDependencies": {
+    "@csstools/postcss-cascade-layers": "^6.0.2",
+    "core-js": "^3.52.0",
+    "postcss": "^8.5.35"
   }
 }

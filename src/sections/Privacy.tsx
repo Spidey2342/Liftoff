@@ -18,7 +18,7 @@ export default function Privacy() {
             <div key={t.id} className="glass tint relative overflow-hidden rounded-[1.75rem] p-4" style={{ '--c': t.color } as React.CSSProperties}>
               <p className="flex items-center gap-2 font-semibold"><t.icon weight="fill" size={19} color={t.color} aria-hidden />{t.name}</p>
               <motion.div className="mt-3" initial={false} animate={{ filter: open ? 'blur(0px)' : 'blur(11px)', scale: open ? 1 : 1.04 }} transition={{ duration: 0.5 }} aria-hidden={!open}>
-                <HeatGrid heat={heatOf(t)} label={`${t.name}: sample activity`} />
+                <HeatGrid heat={heatOf(t)} color={t.color} label={`${t.name}: sample activity`} />
               </motion.div>
             </div>
           ))}

@@ -1,11 +1,11 @@
 import type { ApiTracker } from '../api/trackers';
 import type { Recap, RecapCard, RecapRow } from '../api/recap';
-import { TODAY, WEEKS, averageOf, localDay, toLabel, type DemoTracker } from '../lib/trackers';
+import { TODAY, WEEKS, averageOf, localDay, streaksOf, toLabel, type DemoTracker } from '../lib/trackers';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const weekday = TODAY % 7; // history starts on a Monday
 const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-const monday = (weeksAgo: number) => localDay(-weekday - weeksAgo * 7);
+export const monday = (weeksAgo: number) => localDay(-weekday - weeksAgo * 7);
 const compact = (n: number) => new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n).toUpperCase();
 const s = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
@@ -18,13 +18,11 @@ export function pickWeek(trackers: ApiTracker[], asked: string | null) {
   return null;
 }
 
-export function recapOf(trackers: ApiTracker[], w: number): Recap {
+export function recapOf(trackers: ApiTracker[], w: number, promised: number | null): Recap {
   const from = TODAY - weekday - w * 7, isOver = w > 0, elapsed = isOver ? 7 : weekday + 1;
   const data = trackers.map((t) => {
     const days = t.history.slice(from, from + elapsed), before = t.history.slice(from - 7, from);
-    let run = 0, i = from + elapsed - 1;
-    if (!isOver && !t.history[i]) i--; // today isn't over yet
-    while (i >= 0 && t.history[i]) { run++; i--; }
+    const run = streaksOf(t.history, from + elapsed - 1, isOver).current;
     // Compare like with like: a half-finished week against the same days of the week before.
     return { t, days, before, total: sum(days), totalBefore: sum(before.slice(0, elapsed)), run, lit: days.filter(Boolean).length };
   });
@@ -66,7 +64,7 @@ export function recapOf(trackers: ApiTracker[], w: number): Recap {
     }
 
     const [streak] = active.filter((x) => x.run >= 2 && x.t.direction === 'up' && !used.has(x.t.id)).sort((a, b) => b.run - a.run);
-    if (streak) add('streak', [streak], String(streak.run), `days in a row: ${streak.t.name}`, streak.t.icon === 'run' ? 'Your trainers have asked for a word.' : streak.t.icon === 'plant' ? 'The plant would like to thank you personally.' : `Day ${streak.run + 1} is yours to lose.`);
+    if (streak) add('streak', [streak], String(streak.run), `day streak: ${streak.t.name}`, streak.t.icon === 'run' ? 'Your trainers have asked for a word.' : streak.t.icon === 'plant' ? 'The plant would like to thank you personally.' : `Number ${streak.run + 1} is yours to lose.`);
 
     const earned = free((x) => x.t.type === 'money' && x.t.direction === 'up');
     if (earned) {
@@ -97,5 +95,6 @@ export function recapOf(trackers: ApiTracker[], w: number): Recap {
     start: monday(w), end: localDay(-weekday - w * 7 + 6), isOver,
     previous: earlier && w < WEEKS - 2 ? monday(w + 1) : null, next: w > 0 ? monday(w - 1) : null,
     squares: pad(squares), squaresBefore, trackers: rows, cards,
+    promise: promised ? { days: promised, done: squares.filter(Boolean).length } : null,
   };
 }

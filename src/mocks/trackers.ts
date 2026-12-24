@@ -1,16 +1,16 @@
 import { delay, http, HttpResponse } from 'msw';
 import { COLORS, ICONS, type ApiTracker, type IconName, type Log, type Rewards, type TrackerInput } from '../api/trackers';
 import {
-  CATALOG, PACKS, TODAY, averageOf, localDay, oncePerDay, progressOf, streakOf,
+  CATALOG, PACKS, TODAY, averageOf, localDay, oncePerDay, progressOf, streakOf, streaksOf,
   type CatalogId, type DemoTracker, type PackId,
 } from '../lib/trackers';
 import { BADGES, type Stats } from './badges';
-import { pickWeek, recapOf } from './recap';
+import { monday, pickWeek, recapOf } from './recap';
 import { DEMO_LOGIN, currentAccount, fail } from './auth';
 
 /** Demo trackers, kept in this browser per account. The real backend replaces this whole file. */
 interface Saved { id: string; /** Which ready-made tracker it came from, if any. */ template?: CatalogId; /** What the person set in the form. */ custom?: TrackerInput; /** Comes with invented history. */ seeded: boolean; date?: string; logs: (Log & { day: string })[] }
-interface Book { startPoints: number; trackers: Saved[]; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
+interface Book { startPoints: number; trackers: Saved[]; /** Each change of promise and the Monday it counts from, oldest first. */ promises?: { from: string; days: number | null }[]; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
 
 const ICON: Record<CatalogId, IconName> = {
   revenue: 'money', calls: 'phone', run: 'run', insta: 'hand', savings: 'savings', food: 'food', invoices: 'receipt', pages: 'book',
@@ -26,6 +26,7 @@ function load(user: { id: string; email: string }): Book {
   try {
     const saved = JSON.parse(localStorage.getItem(key(user.id)) ?? '');
     if (Array.isArray(saved.trackers)) {
+      if (!saved.promises) { saved.promises = firstPromise(user.email); save(user.id, saved); }
       if (!saved.badges) { award(saved, undefined, user.email === DEMO_LOGIN.email); save(user.id, saved); }
       return saved;
     }
@@ -35,10 +36,13 @@ function load(user: { id: string; email: string }): Book {
     startPoints: isDemo ? 650 : 0,
     trackers: isDemo ? (['revenue', 'calls', 'run', 'coffee', 'sleep', 'launch'] as const).map((t) => make(t, true)) : [],
   };
+  book.promises = firstPromise(user.email);
   award(book, undefined, isDemo);
   save(user.id, book);
   return book;
 }
+/** The demo account has kept a promise for a while. Everyone else starts without one. */
+const firstPromise = (email: string) => (email === DEMO_LOGIN.email ? [{ from: monday(6), days: 5 }] : []);
 const save = (userId: string, book: Book) => localStorage.setItem(key(userId), JSON.stringify(book));
 
 /** Whole days between two calendar dates. Noon UTC keeps clock changes out of it. */
@@ -73,17 +77,22 @@ function build(saved: Saved): ApiTracker {
 }
 const pointsOf = (book: Book) => book.startPoints + book.trackers.reduce((n, t) => n + t.logs.length, 0) * POINTS;
 const levelOf = (points: number) => Math.floor(points / PER_LEVEL) + 1;
-function longest(history: number[]) {
-  let run = 0, best = 0;
-  for (const v of history) { run = v ? run + 1 : 0; best = Math.max(best, run); }
-  return best;
+const promisedIn = (book: Book, w: number) => (book.promises ?? []).filter((p) => p.from <= monday(w)).pop()?.days ?? null;
+function promiseOf(book: Book, built: ApiTracker[]): Rewards['promise'] {
+  const weekday = TODAY % 7;
+  const daysIn = (w: number) => Array.from({ length: w ? 7 : weekday + 1 }, (_, d) => built.some((t) => t.history[TODAY - weekday - w * 7 + d]));
+  const kept = (w: number) => { const days = promisedIn(book, w); return !!days && daysIn(w).filter(Boolean).length >= days; };
+  const week = daysIn(0);
+  let weeks = +kept(0);
+  for (let w = 1; w < 27 && kept(w); w++) weeks++;
+  return { days: promisedIn(book, 0), week: Array.from({ length: 7 }, (_, d) => week[d] ?? null), done: week.filter(Boolean).length, weeks: promisedIn(book, 0) ? weeks : 0 };
 }
 function stats(book: Book, built = book.trackers.map(build)): Stats {
   const points = pointsOf(book), up = built.filter((t) => t.direction === 'up');
   const hours = book.trackers.flatMap((t) => t.logs.map((l) => new Date(l.at).getHours()));
   return {
     logs: points / POINTS, level: levelOf(points), trackers: built.length,
-    bestStreak: Math.max(0, ...up.map((t) => longest(t.history))),
+    bestStreak: Math.max(0, ...up.map((t) => streaksOf(t.history).best)),
     goalsHit: up.filter((t) => 'target' in t && t.progress >= 1).length,
     loggedToday: built.filter((t) => t.todayLogs.length).length,
     early: hours.some((h) => h >= 4 && h < 7), late: hours.some((h) => h >= 23),
@@ -101,7 +110,11 @@ function rewards(book: Book): Rewards {
   return {
     points, level: levelOf(points), pointsPerLevel: PER_LEVEL,
     altitude: built.length ? built.reduce((n, t) => n + t.progress, 0) / built.length : 0,
-    streaks: built.filter((t) => t.direction === 'up').map((t) => ({ trackerId: t.id, current: streakOf(t.history), best: longest(t.history) })),
+    streaks: built.filter((t) => t.direction === 'up').map((t) => {
+      const s = streaksOf(t.history);
+      return { trackerId: t.id, current: s.current, best: s.best, began: s.current ? TODAY - s.startedAt : null, covered: s.covered.map((d) => TODAY - d).filter((ago) => ago < 14), passLeft: s.passLeft };
+    }),
+    promise: promiseOf(book, built),
     badges: BADGES.map((b) => ({ id: b.id, name: b.name, text: b.text, target: b.target, now: Math.min(b.target, b.now(now)), earnedAt: book.badges?.[b.id]?.at ?? null })),
   };
 }
@@ -118,6 +131,8 @@ function problem(b: TrackerInput, kept?: ApiTracker) {
   if (!(b.icon in ICONS) || !COLORS.some((c) => c.hex === b.color)) return 'Pick an icon and a colour.';
   return null;
 }
+
+const kept = (book: Book) => { const p = promiseOf(book, book.trackers.map(build)); return !!p.days && p.done >= p.days; };
 
 const signedOut = () => fail(401, 'signed_out', 'You’ve been signed out. Sign in again to carry on.');
 const missing = () => fail(404, 'not_found', 'That isn’t here any more.');
@@ -184,9 +199,22 @@ export const trackerHandlers = [
     const user = await currentAccount();
     if (!user) return signedOut();
     await delay(250);
-    const trackers = load(user).trackers.map(build);
+    const book = load(user), trackers = book.trackers.map(build);
     const week = pickWeek(trackers, new URL(request.url).searchParams.get('week'));
-    return week === null ? missing() : HttpResponse.json(recapOf(trackers, week));
+    return week === null ? missing() : HttpResponse.json(recapOf(trackers, week, promisedIn(book, week)));
+  }),
+
+  http.put('/api/me/promise', async ({ request }) => {
+    const user = await currentAccount();
+    if (!user) return signedOut();
+    const { days } = (await request.json()) as { days: number | null };
+    await delay(200);
+    if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 7)) return fail(422, 'invalid_input', 'Pick between 1 and 7 days.');
+    const book = load(user), from = monday(0);
+    // It counts from this week. Earlier weeks keep the promise they had.
+    book.promises = [...(book.promises ?? []).filter((p) => p.from !== from), { from, days }];
+    save(user.id, book);
+    return HttpResponse.json(rewards(book));
   }),
 
   http.post('/api/packs/:pack', async ({ params }) => {
@@ -212,6 +240,7 @@ export const trackerHandlers = [
     if (!saved) return missing();
     const before = build(saved);
     const levelBefore = levelOf(pointsOf(book));
+    const keptAlready = kept(book);
     let badges: string[] = [];
     if (!saved.logs.some((l) => l.id === id)) {
       const max = before.type === 'rating' ? 5 : oncePerDay(before) ? 1 : 1_000_000_000;
@@ -225,7 +254,7 @@ export const trackerHandlers = [
     return HttpResponse.json({
       tracker, rewards: after,
       earned: {
-        points: POINTS, badges, levelUp: after.level > levelBefore,
+        points: POINTS, badges, promiseKept: !keptAlready && kept(book), levelUp: after.level > levelBefore,
         goalReached: tracker.direction === 'up' && before.progress < 1 && tracker.progress >= 1,
         overLimit: tracker.direction === 'down' && before.progress >= 1 && tracker.progress < 1,
       },

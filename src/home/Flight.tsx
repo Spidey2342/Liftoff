@@ -36,7 +36,8 @@ export default function Flight({ altitude, hint }: { altitude: number; hint: str
 
   return (
     <section aria-label="Your rocket" className="glass relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem]"
-      style={{ background: 'radial-gradient(90% 130% at 88% 10%, color-mix(in oklab, var(--accent) 24%, transparent), transparent 60%), linear-gradient(180deg, #111216, #08090b)' }}>
+      style={{ background: 'linear-gradient(180deg, #111216, #08090b)' }}>
+      <div aria-hidden className="absolute inset-0 opacity-24" style={{ background: 'radial-gradient(90% 130% at 88% 10%, var(--accent), transparent 60%)' }} />
       <div ref={box} className="relative h-56 sm:h-52">
         <svg width={w} height={h} className="absolute inset-0" aria-hidden>
           <defs>
@@ -51,7 +52,7 @@ export default function Flight({ altitude, hint }: { altitude: number; hint: str
           <motion.path d={d} fill="none" stroke="var(--accent)" strokeWidth="9" opacity=".5" filter="url(#flight-blur)" style={{ pathLength: spring }} />
           <motion.path d={d} fill="none" stroke="var(--accent)" strokeWidth="3.5" style={{ pathLength: spring }} />
         </svg>
-        <motion.div aria-hidden className="absolute top-0 left-0" style={{ x, y, rotate }}><RocketMark className="w-24 -translate-x-1/2 -translate-y-1/2 sm:w-28" /></motion.div>
+        <motion.div aria-hidden className="absolute top-0 left-0" style={{ x, y, rotate }}><RocketMark className="w-24 [transform:translate(-50%,-50%)] sm:w-28" /></motion.div>
         <div className="relative max-w-[70%] p-5 sm:p-7" role="progressbar" aria-label="Rocket progress across all goals" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
           <p className="flex flex-wrap items-baseline gap-x-3"><span className="figure text-5xl sm:text-6xl">{pct}%</span><span className="text-lg text-white/85">{pct >= 100 ? 'In orbit' : 'of the way to orbit'}</span></p>
           <p className="mt-2 text-white/75">{hint}</p>

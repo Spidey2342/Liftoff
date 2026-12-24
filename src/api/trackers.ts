@@ -55,11 +55,28 @@ export interface Rewards {
   points: number; level: number; pointsPerLevel: number;
   /** 0 to 1, how high the rocket is. */
   altitude: number;
-  /** Days in a row with a log. Trackers with a limit are left out, since logging those isn't the goal. */
-  streaks: { trackerId: string; current: number; best: number }[];
+  /** One missed day a week is covered, so it doesn't break a streak. Trackers with a limit are left out, since logging those isn't the goal. */
+  streaks: {
+    trackerId: string; current: number; best: number;
+    /** Days ago that the current streak began, or null without one. */
+    began: number | null;
+    /** Days ago, within the last 14, that protection covered. */
+    covered: number[];
+    /** Whether this week's one miss is still unused. */
+    passLeft: boolean;
+  }[];
+  promise: {
+    /** Days a week they promised to log something, 1 to 7, or null without a promise. */
+    days: number | null;
+    /** Monday first: logged or not, null for days to come. */
+    week: (boolean | null)[];
+    done: number;
+    /** Weeks kept in a row. This week counts once it is kept. */
+    weeks: number;
+  };
   badges: Badge[];
 }
-export interface Earned { points: number; levelUp: boolean; goalReached: boolean; overLimit: boolean; /** Names of badges this log unlocked. */ badges: string[] }
+export interface Earned { points: number; levelUp: boolean; goalReached: boolean; overLimit: boolean; /** True on the log that met the weekly promise. */ promiseKept: boolean; /** Names of badges this log unlocked. */ badges: string[] }
 
 export const trackerApi = {
   list: () => api<{ trackers: ApiTracker[] }>('GET', '/trackers'),
@@ -67,6 +84,7 @@ export const trackerApi = {
   create: (input: TrackerInput) => api<{ tracker: ApiTracker }>('POST', '/trackers', input),
   update: (id: string, input: TrackerInput) => api<{ tracker: ApiTracker }>('PATCH', `/trackers/${id}`, input),
   remove: (id: string) => api<void>('DELETE', `/trackers/${id}`),
+  setPromise: (days: number | null) => api<Rewards>('PUT', '/me/promise', { days }),
   startPack: (pack: PackId) => api<{ trackers: ApiTracker[] }>('POST', `/packs/${pack}`),
   /** The app picks the log id, so a retried request can never count twice. */
   log: (trackerId: string, log: { id: string; value: number }) =>
