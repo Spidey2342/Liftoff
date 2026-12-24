@@ -24,7 +24,7 @@ export default function PromiseCard({ promise, covered }: { promise: Rewards['pr
   const cache = useQueryClient();
   const save = useMutation({
     mutationFn: trackerApi.setPromise,
-    onSuccess: (rewards) => { cache.setQueryData(rewardsQuery.queryKey, rewards); cache.removeQueries({ queryKey: ['recap'] }); setEditing(false); },
+    onSuccess: (rewards) => { cache.setQueryData(rewardsQuery.queryKey, rewards); cache.removeQueries({ queryKey: ['recap'] }); cache.removeQueries({ queryKey: ['crew'] }); setEditing(false); },
     onError: (e) => { if (e instanceof ApiError && e.code === 'signed_out') cache.setQueryData(['session'], null); },
   });
   const { title, text } = words(promise);

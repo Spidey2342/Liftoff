@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { GuestOnly, RequireUser } from './auth/guards';
 import AppShell from './home/AppShell';
 import AppHome from './pages/AppHome';
+import Crew from './pages/Crew';
 import ForgotPassword from './pages/ForgotPassword';
 import Landing from './pages/Landing';
 import Recap from './pages/Recap';
@@ -36,7 +37,7 @@ export default function App() {
           </Route>
           <Route path="reset-password" element={<ResetPassword />} />
           <Route element={<RequireUser />}>
-            <Route path="app" element={<AppShell />}><Route index element={<AppHome />} /><Route path="rewards" element={<Rewards />} /><Route path="recap" element={<Recap />} /><Route path="settings" element={<Settings />} /></Route>
+            <Route path="app" element={<AppShell />}><Route index element={<AppHome />} /><Route path="crew" element={<Crew />} /><Route path="rewards" element={<Rewards />} /><Route path="recap" element={<Recap />} /><Route path="settings" element={<Settings />} /></Route>
             <Route path="app/trackers/new" element={<TrackerForm />} />
             <Route path="app/trackers/:id" element={<TrackerForm />} />
           </Route>

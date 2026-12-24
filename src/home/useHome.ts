@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import confetti from 'canvas-confetti';
 import { ApiError } from '../api/client';
+import { crewQuery, type Flight } from '../api/crew';
 import { trackerApi, type ApiTracker, type Rewards } from '../api/trackers';
 import { oncePerDay } from '../lib/trackers';
 
@@ -31,6 +32,7 @@ export function useHome() {
   const rewards = useQuery(rewardsQuery);
   const [changes, setChanges] = useState<Change[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [launch, setLaunch] = useState<Flight | null>(null);
   const queue = useRef(Promise.resolve());
   const noticeKey = useRef(0);
 
@@ -75,7 +77,10 @@ export function useHome() {
           : earned.overLimit ? `${t.name} is over its limit` : `${t.name} logged, +${earned.points} points`,
         undo: { trackerId: t.id, logId, value },
       });
-      if (earned.promiseKept || earned.goalReached || earned.levelUp || earned.badges.length) {
+      if (earned.crewLaunched) {
+        // Yours was the last square. If this fails, the Crew screen plays it instead.
+        cache.fetchQuery(crewQuery).then((crew) => crew?.flight.launchedOn != null && setLaunch(crew.flight), () => {});
+      } else if (earned.promiseKept || earned.goalReached || earned.levelUp || earned.badges.length) {
         confetti({
           particleCount: 140, spread: 90, startVelocity: 44, scalar: 0.9, shapes: ['square'], colors: [t.color, '#ffffff', '#ffd338', '#38cdf0'],
           origin: from ? { x: (from.left + from.width / 2) / innerWidth, y: from.top / innerHeight } : undefined, disableForReducedMotion: true,
@@ -101,6 +106,6 @@ export function useHome() {
 
   return {
     trackers, rewards: rewards.data, isLoading: list.isPending || rewards.isPending, failed: (list.isError || rewards.isError) && !expired,
-    retry: () => { list.refetch(); rewards.refetch(); }, log, remove, say, notice, startPack,
+    retry: () => { list.refetch(); rewards.refetch(); }, log, remove, say, notice, startPack, launch, closeLaunch: () => setLaunch(null),
   };
 }

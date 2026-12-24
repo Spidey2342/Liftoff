@@ -9,6 +9,8 @@ import { FormError } from '../auth/fields';
 import GlowChart from '../components/GlowChart';
 import PackGrid from '../components/PackGrid';
 import TrackerCard from '../components/TrackerCard';
+import Launch from '../crew/Launch';
+import { markLaunchSeen } from '../crew/flight';
 import Flight from '../home/Flight';
 import LogPanel from '../home/LogPanel';
 import PromiseCard from '../home/PromiseCard';
@@ -63,6 +65,8 @@ export default function AppHome() {
     say({ text: arrived.text });
     navigate('.', { replace: true, state: null });
   }, [arrived, say, navigate]);
+  const { launch } = home;
+  useEffect(() => { if (launch && user) markLaunchSeen(user.id, launch.start); }, [launch, user]);
   const detail = useRef<HTMLDivElement>(null);
   useNewDay();
 
@@ -151,7 +155,8 @@ export default function AppHome() {
     <>
       <title>Home</title>
       {body}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-22 z-40 sm:bottom-5 flex justify-center px-4">
+      {launch && <Launch flight={launch} onClose={home.closeLaunch} />}
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-40 sm:bottom-5 flex justify-center px-4">
           {notice && (
             <motion.div key={notice.key} initial={{ opacity: 0, y: 30, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', bounce: 0.25, duration: 0.4 }}
               className="glass glass-blur pointer-events-auto flex min-h-14 items-center gap-3 rounded-full bg-[#15161a]/85 py-2 pr-2.5 pl-6 font-semibold">

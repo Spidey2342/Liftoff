@@ -76,7 +76,7 @@ export interface Rewards {
   };
   badges: Badge[];
 }
-export interface Earned { points: number; levelUp: boolean; goalReached: boolean; overLimit: boolean; /** True on the log that met the weekly promise. */ promiseKept: boolean; /** Names of badges this log unlocked. */ badges: string[] }
+export interface Earned { points: number; levelUp: boolean; goalReached: boolean; overLimit: boolean; /** True on the log that met the weekly promise. */ promiseKept: boolean; /** True on the log that filled the crew's rocket. */ crewLaunched: boolean; /** Names of badges this log unlocked. */ badges: string[] }
 
 export const trackerApi = {
   list: () => api<{ trackers: ApiTracker[] }>('GET', '/trackers'),

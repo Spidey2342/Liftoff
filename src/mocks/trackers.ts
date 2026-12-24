@@ -6,11 +6,12 @@ import {
 } from '../lib/trackers';
 import { BADGES, type Stats } from './badges';
 import { monday, pickWeek, recapOf } from './recap';
+import { crewOf } from './crew';
 import { DEMO_LOGIN, currentAccount, fail } from './auth';
 
 /** Demo trackers, kept in this browser per account. The real backend replaces this whole file. */
 interface Saved { id: string; /** Which ready-made tracker it came from, if any. */ template?: CatalogId; /** What the person set in the form. */ custom?: TrackerInput; /** Comes with invented history. */ seeded: boolean; date?: string; logs: (Log & { day: string })[] }
-interface Book { startPoints: number; trackers: Saved[]; /** Each change of promise and the Monday it counts from, oldest first. */ promises?: { from: string; days: number | null }[]; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
+interface Book { startPoints: number; trackers: Saved[]; /** Each change of promise and the Monday it counts from, oldest first. */ promises?: { from: string; days: number | null }[]; /** First look at the crew today, in ms. */ crewSeen?: { day: string; at: number }; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
 
 const ICON: Record<CatalogId, IconName> = {
   revenue: 'money', calls: 'phone', run: 'run', insta: 'hand', savings: 'savings', food: 'food', invoices: 'receipt', pages: 'book',
@@ -134,6 +135,15 @@ function problem(b: TrackerInput, kept?: ApiTracker) {
 
 const kept = (book: Book) => { const p = promiseOf(book, book.trackers.map(build)); return !!p.days && p.done >= p.days; };
 
+const DEMO_MATE_ARRIVES = 9000; // ms after today's first look at the crew
+function crewFor(user: { id: string; name: string }, book: Book) {
+  const built = book.trackers.map(build), weekday = TODAY % 7;
+  return crewOf({
+    id: user.id, name: user.name,
+    week: (w) => ({ promise: promisedIn(book, w), days: Array.from({ length: 7 }, (_, d) => (!w && d > weekday ? null : built.some((t) => t.history[TODAY - weekday - w * 7 + d]))) }),
+  }, book.crewSeen?.day === localDay() && Date.now() - book.crewSeen.at > DEMO_MATE_ARRIVES);
+}
+
 const signedOut = () => fail(401, 'signed_out', 'You’ve been signed out. Sign in again to carry on.');
 const missing = () => fail(404, 'not_found', 'That isn’t here any more.');
 
@@ -204,6 +214,15 @@ export const trackerHandlers = [
     return week === null ? missing() : HttpResponse.json(recapOf(trackers, week, promisedIn(book, week)));
   }),
 
+  http.get('/api/crew', async () => {
+    const user = await currentAccount();
+    if (!user) return signedOut();
+    await delay(150);
+    const book = load(user);
+    if (book.crewSeen?.day !== localDay()) { book.crewSeen = { day: localDay(), at: Date.now() }; save(user.id, book); }
+    return HttpResponse.json({ crew: crewFor(user, book) });
+  }),
+
   http.put('/api/me/promise', async ({ request }) => {
     const user = await currentAccount();
     if (!user) return signedOut();
@@ -240,7 +259,7 @@ export const trackerHandlers = [
     if (!saved) return missing();
     const before = build(saved);
     const levelBefore = levelOf(pointsOf(book));
-    const keptAlready = kept(book);
+    const keptAlready = kept(book), upAlready = crewFor(user, book).flight.launchedOn !== null;
     let badges: string[] = [];
     if (!saved.logs.some((l) => l.id === id)) {
       const max = before.type === 'rating' ? 5 : oncePerDay(before) ? 1 : 1_000_000_000;
@@ -254,7 +273,7 @@ export const trackerHandlers = [
     return HttpResponse.json({
       tracker, rewards: after,
       earned: {
-        points: POINTS, badges, promiseKept: !keptAlready && kept(book), levelUp: after.level > levelBefore,
+        points: POINTS, badges, promiseKept: !keptAlready && kept(book), crewLaunched: !upAlready && crewFor(user, book).flight.launchedOn !== null, levelUp: after.level > levelBefore,
         goalReached: tracker.direction === 'up' && before.progress < 1 && tracker.progress >= 1,
         overLimit: tracker.direction === 'down' && before.progress >= 1 && tracker.progress < 1,
       },

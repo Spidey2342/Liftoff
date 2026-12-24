@@ -30,7 +30,7 @@ export default function Privacy() {
       <article className="glass pool flex flex-col rounded-[2.5rem] p-7 sm:p-10" style={{ '--c': '#a99bff' } as React.CSSProperties}>
         <UsersThreeIcon weight="fill" size={46} color="#a99bff" aria-hidden />
         <h2 className="mt-auto pt-16 text-3xl leading-tight font-bold">Built for one. Better with friends, soon.</h2>
-        <p className="mt-4 pb-14 text-lg text-white/90">It works on your own from day one. Founder circles, for friendly competition with people you pick, come next.</p>
+        <p className="mt-4 pb-14 text-lg text-white/90">It works on your own from day one. Crews come next: up to six founders sharing one rocket, and it only launches when everyone keeps their promise.</p>
       </article>
     </section>
   );

@@ -210,7 +210,7 @@ function Form({ existing, all }: { existing?: ApiTracker; all: ApiTracker[] }) {
 
           <button type="button" role="switch" aria-checked={isPrivate} onClick={() => edit({ isPrivate: !isPrivate })} className="flex items-center gap-4 rounded-2xl bg-white/6 p-4 text-left hover:bg-white/10">
             <LockSimpleIcon weight="fill" size={22} className="shrink-0 text-white/80" aria-hidden />
-            <span className="flex-1"><span className="block font-semibold">Keep it private</span><span className="block text-sm text-white/70">{isPrivate ? 'It stays out of founder circles when they arrive.' : 'You could share it in founder circles when they arrive.'}</span></span>
+            <span className="flex-1"><span className="block font-semibold">Keep it private</span><span className="block text-sm text-white/70">{isPrivate ? 'It never appears in a picture you share.' : 'It can appear in a picture you share.'}</span></span>
             <Switch on={isPrivate} />
           </button>
 

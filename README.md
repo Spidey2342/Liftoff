@@ -30,6 +30,7 @@ Open the address it prints. On the sign-in page, **Use the demo account** gives 
 | `src/home`, `src/auth` | Pieces of the app and the account pages |
 | `src/components` | Shared cards, grids and graphs |
 | `src/api` | Requests and their types |
+| `src/crew` | The crew’s shared rocket and its launch |
 | `src/mocks` | The demo backend, to be replaced by the real one |
 
 Built with React, TypeScript, Vite, Tailwind, Motion, three.js and MSW, which answers demo requests inside the page (no service worker).

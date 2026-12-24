@@ -42,6 +42,7 @@ All of these need a signed-in user, and answer `401 signed_out` without one. A u
 | `GET /trackers` | | `200 { trackers }` | |
 | `GET /me/rewards` | | `200 rewards` | |
 | `GET /me/recap?week=` | | `200 recap`. `week` is a Monday, `YYYY-MM-DD` | `404 not_found` |
+| `GET /crew` | | `200 { crew }`, or `crew: null` without one | |
 | `PUT /me/promise` | `days`, 1 to 7, or `null` to stop | `200 rewards` | `422 invalid_input` |
 | `POST /trackers` | tracker input | `201 { tracker }` | `422 invalid_input` |
 | `PATCH /trackers/:id` | tracker input | `200 { tracker }`, history kept | `404`, `422 invalid_input` |
@@ -84,7 +85,7 @@ Names are up to 40 characters, and `type` can't change after creation. `icon` an
 - **Log ids come from the app.** If the same `id` arrives twice, return the same result without counting it again.
 - **Days follow the user's `timeZone`**, so 11:30pm counts for that evening.
 - **`rewards`** is `{ points, level, pointsPerLevel, altitude, streaks, badges, promise }`. `altitude` is 0 to 1, the average progress, and sets how high the rocket flies. The demo gives 10 points a log and a level every 100.
-- **`earned`** is `{ points, levelUp, goalReached, overLimit, promiseKept, badges }`, where `badges` lists the names just unlocked. It tells the app when to celebrate, so send `true` only on the log that caused it.
+- **`earned`** is `{ points, levelUp, goalReached, overLimit, promiseKept, crewLaunched, badges }`, where `badges` lists the names just unlocked. It tells the app when to celebrate, so send `true` only on the log that caused it.
 - **`streaks`** is `{ trackerId, current, best, began, covered, passLeft }` for every tracker without a limit. A streak counts days with a log. **One missed day in each Monday-to-Sunday week is covered**: it doesn't break the streak or add to it. A second miss in the same week ends it. `streaksOf` in `src/lib/trackers.ts` is the exact rule. If today has no log yet, count up to yesterday: the day isn't over.
 - **`badges`** lists all of them, earned or not: `{ id, name, text, earnedAt, now, target }`. `earnedAt` is `null` until earned. The rules are in `src/mocks/badges.ts`. A badge stays once earned, unless the log that earned it is undone.
 
@@ -106,3 +107,16 @@ Types are in `src/api/recap.ts`, and the demo rules and wording are in `src/mock
 - **Changing it** counts from this week's Monday. Keep the old value for earlier weeks, so past recaps don't change.
 - **`weeks`** is how many were kept in a row. A current week that isn't kept yet doesn't reset it.
 - **`earned.promiseKept`** is `true` only on the log that met the promise.
+
+## Crew
+
+Types are in `src/api/crew.ts`. The launch rule is `toFlight` in `src/mocks/crew.ts`, and the crewmates there are invented.
+
+- **A flight** is one Monday-to-Sunday week. `needed` is everyone's weekly promises added up.
+- **`fuel`** counts each person's logged days, **up to their own promise**. Extra days are shown but don't fill in for anyone else.
+- **It launches** on the first day everyone has kept their promise. Someone without a promise adds nothing, and the rocket doesn't wait for them.
+- **Privacy:** send only each member's name, colour, promise and which days they logged anything. Never send crewmates' trackers, amounts or notes, not even their names or counts. Logging a private tracker still lights the day.
+- **Days:** use each member's own timezone for their squares.
+- **`earned.crewLaunched`** is `true` only on the log that filled the rocket.
+- **Live squares:** the app asks again every 5 seconds while the screen is open. A push channel can replace that later.
+- **`previous`** is last week's flight, with whoever had a promise then. `launches` counts launches in a row, and this week counts once it is up.

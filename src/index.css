@@ -96,4 +96,5 @@ button:disabled { cursor: default; }
 /* Where <dialog> isn't built in (compat.ts adds the class): hide it when closed, centre it when open. */
 .no-dialog dialog:not([open]) { display: none; }
 .no-dialog dialog[open] { display: block; position: fixed; top: 50%; right: auto; bottom: auto; left: 50%; z-index: 60; margin: 0; transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.75); }
+.no-dialog dialog.launch[open] { top: 0; left: 0; transform: none; box-shadow: none; }
 @supports not (aspect-ratio: 1) { [class*='aspect-['] { min-height: 24rem; } }

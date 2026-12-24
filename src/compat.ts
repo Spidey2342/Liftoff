@@ -37,6 +37,6 @@ if (!('showModal' in document.createElement('dialog'))) {
     this.setAttribute('open', ''); this.setAttribute('role', 'dialog'); this.setAttribute('aria-modal', 'true');
     this.querySelector<HTMLElement>('input, button')?.focus();
   };
-  proto.close = function () { this.removeAttribute('open'); };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector('dialog[open]')?.removeAttribute('open'); });
+  proto.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')); };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector<HTMLDialogElement>('dialog[open]')?.close(); });
 }

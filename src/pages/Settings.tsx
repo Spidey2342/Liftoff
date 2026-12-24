@@ -12,6 +12,7 @@ import { Field, FormError, PasswordField, Submit, rules, useForm } from '../auth
 import { useSession, useSignOut } from '../auth/useAuth';
 import Switch from '../components/Switch';
 import { trackersQuery } from '../home/useHome';
+import { forgetLaunches } from '../crew/flight';
 import { forgetRecap } from '../home/week';
 import { toCsv } from '../lib/csv';
 
@@ -115,7 +116,7 @@ function DeleteAccount({ user }: { user: User }) {
   const remove = useMutation({
     mutationFn: authApi.deleteAccount, onError: useExpired(),
     // A full page load, so nothing about them is left in memory.
-    onSuccess: () => { forgetRecap(user.id); location.replace('/sign-in?deleted=1'); },
+    onSuccess: () => { forgetRecap(user.id); forgetLaunches(user.id); location.replace('/sign-in?deleted=1'); },
   });
   const busy = remove.isPending || remove.isSuccess;
   return (
@@ -166,7 +167,7 @@ export default function Settings() {
       </div>
       {signOut.error && <div className="mb-5"><FormError>{signOut.error.message}</FormError></div>}
 
-      <Panel id="privacy" title="Who sees what" text="Private trackers never appear in a picture you share. They’ll stay out of founder circles too, when those arrive.">
+      <Panel id="privacy" title="Who sees what" text="Private trackers never appear in a picture you share. Your crew only ever sees which days you logged.">
         {list.isPending ? <div role="status" className="h-20 animate-pulse rounded-[1.5rem] bg-white/7"><span className="sr-only">Loading your trackers</span></div>
           : !trackers ? <div className="flex flex-wrap items-center gap-4"><p>Your trackers didn’t load.</p><button onClick={() => list.refetch()} className="btn bg-white/12 hover:bg-white/20">Try again</button></div>
           : trackers.length ? <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{trackers.map((t) => <PrivacyRow key={t.id} tracker={t} />)}</ul>

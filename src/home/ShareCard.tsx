@@ -3,6 +3,7 @@ import { DownloadSimpleIcon, LockSimpleIcon, ShareNetworkIcon } from '@phosphor-
 import type { Recap } from '../api/recap';
 import { BRAND } from '../lib/brand';
 import { toGrid } from '../lib/glyphs';
+import { canSendPictures, sendPicture } from './picture';
 
 const W = 1080, H = 1350, PAD = 90, FONT = '"Mona Sans Variable", system-ui, sans-serif';
 
@@ -64,7 +65,7 @@ export default function ShareCard({ recap, label, color }: { recap: Recap; label
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const part = useMemo(() => publicPart(recap), [recap]);
-  const canSend = useMemo(() => !!navigator.canShare?.({ files: [new File([], 'week.png', { type: 'image/png' })] }), []);
+  const [canSend] = useState(canSendPictures);
   useEffect(() => {
     let live = true;
     const draw = () => { if (live && canvas.current) paint(canvas.current, part, label, color); };
@@ -73,18 +74,9 @@ export default function ShareCard({ recap, label, color }: { recap: Recap; label
     return () => { live = false; };
   }, [part, label, color]);
 
-  const file = () => new Promise<File>((done, no) => canvas.current!.toBlob((b) => (b ? done(new File([b], `my-week-${recap.start}.png`, { type: 'image/png' })) : no(new Error('No image'))), 'image/png'));
   async function act(how: 'save' | 'send') {
     setFailed(false);
-    try {
-      const f = await file();
-      if (how === 'send') return await navigator.share({ files: [f] });
-      const url = URL.createObjectURL(f);
-      Object.assign(document.createElement('a'), { href: url, download: f.name }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setFailed(true); // closing the share sheet is fine
-    }
+    setFailed(!(await sendPicture(canvas.current!, `my-week-${recap.start}.png`, how)));
   }
 
   const privacy = part.hidden > 0 && <p className="mt-5 flex items-start gap-3 text-white/85"><LockSimpleIcon weight="fill" size={20} className="mt-0.5 shrink-0" aria-hidden />{part.hidden === 1 ? 'Your private tracker isn’t' : `Your ${part.hidden} private trackers aren’t`} in the picture or its count.</p>;
