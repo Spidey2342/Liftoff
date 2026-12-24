@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LockSimpleIcon, PlayIcon, PlusIcon, RocketLaunchIcon } from '@phosphor-icons/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { HandHeartIcon, HandWavingIcon, LockSimpleIcon, PlayIcon, PlusIcon, RocketLaunchIcon } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
-import { crewQuery, type Crew as CrewData, type Flight } from '../api/crew';
+import { crewApi, crewQuery, type Crew as CrewData, type Flight } from '../api/crew';
 import { useSession } from '../auth/useAuth';
 import { textLink } from '../auth/AuthLayout';
 import CrewRocket from '../crew/CrewRocket';
 import Launch from '../crew/Launch';
-import { canLaunch, cellsOf, doneBy, firstName, glow, isFuel, launchSeen, leftFor, markLaunchSeen } from '../crew/flight';
+import { canLaunch, cellsOf, countFor, doneBy, firstName, giftFrom, giftTo, glow, isFuel, launchSeen, leftFor, loggedToday, markLaunchSeen, spareDay, stuck } from '../crew/flight';
 import { weekLabel } from '../home/week';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -20,7 +20,9 @@ function headline(f: Flight) {
   const left = f.needed - f.fuel;
   if (f.launchedOn !== null) return { title: 'You have liftoff', text: `Launched on ${DAYS[f.launchedOn]}. The next flight starts on Monday.` };
   if (!canLaunch(f)) return { title: 'This one stays on the pad', text: 'It happens to every crew. Monday is a new flight.' };
-  const who = f.rows.filter(leftFor).sort((a, b) => Number(b.isYou) - Number(a.isYou)).map((r) => `${leftFor(r)} from ${r.isYou ? 'you' : firstName(r)}`);
+  const behind = stuck(f);
+  if (behind.length) return { title: `${list(behind.map(firstName))} can’t get there alone`, text: 'An extra day from a crewmate can still save this flight.' };
+  const who = f.rows.filter((r) => leftFor(f, r)).sort((a, b) => Number(b.isYou) - Number(a.isYou)).map((r) => `${leftFor(f, r)} from ${r.isYou ? 'you' : firstName(r)}`);
   return { title: `${s(left, 'square')} to liftoff`, text: `Still needs ${list(who)}.` };
 }
 
@@ -33,10 +35,59 @@ function useNews(f: Flight | undefined) {
     before.current = f;
     if (!f || !old || old.start !== f.start) return;
     const lit = f.rows.filter((r) => !r.isYou && doneBy(r) > doneBy(old.rows.find((o) => o.memberId === r.memberId) ?? r));
-    if (lit.length) setNews(`${list(lit.map(firstName))} just lit a square`);
+    const given = f.gifts.filter((g) => !f.rows.some((r) => r.isYou && r.memberId === g.from) && !old.gifts.some((o) => o.from === g.from));
+    const name = (id: string) => { const r = f.rows.find((x) => x.memberId === id)!; return r.isYou ? 'you' : firstName(r); };
+    if (given.length) setNews(`${name(given[0].from)} gave ${name(given[0].to)} an extra day`);
+    else if (lit.length) setNews(`${list(lit.map(firstName))} just lit a square`);
   }, [f]);
   useEffect(() => { if (!news) return; const t = setTimeout(() => setNews(null), 6000); return () => clearTimeout(t); }, [news]);
   return news;
+}
+
+/** Helping someone who's behind: give them your extra day, or a nudge. */
+function Hands({ crew }: { crew: CrewData }) {
+  const cache = useQueryClient(), f = crew.flight, you = f.rows.find((r) => r.isYou);
+  const act = useMutation({
+    mutationFn: async (go: () => Promise<{ crew: CrewData }>) => { await cache.cancelQueries(crewQuery); return go(); },
+    onSuccess: ({ crew: next }) => cache.setQueryData(crewQuery.queryKey, next),
+    onError: (e) => { if (e instanceof ApiError && e.code === 'signed_out') cache.setQueryData(['session'], null); else cache.invalidateQueries({ queryKey: crewQuery.queryKey }); },
+  });
+  const name = (id: string) => { const r = f.rows.find((x) => x.memberId === id)!; return r.isYou ? 'you' : firstName(r); };
+  const flying = f.launchedOn !== null, mine = you && giftFrom(f, you);
+  const behind = flying ? [] : f.rows.filter((r) => !r.isYou && leftFor(f, r) > 0);
+  const canGive = !!you && !mine && spareDay(f, you) >= 0, takers = behind.filter((r) => !giftTo(f, r));
+  const toNudge = behind.filter((r) => !loggedToday(r));
+  const pill = 'inline-flex min-h-11 items-center gap-2 rounded-full px-5 font-semibold disabled:opacity-60';
+  return (
+    <div className="mt-6 grid gap-4 px-2.5">
+      {f.gifts.map((g) => (
+        <div key={g.from} className="flex items-start gap-3 text-lg">
+          <HandHeartIcon weight="fill" size={24} color={f.rows.find((r) => r.memberId === g.from)!.color} className="mt-0.5 shrink-0" aria-hidden />
+          <div className="min-w-0"><p>{mine === g ? <><span className="font-semibold">You’ve got {name(g.to)}.</span> Your extra day is in the rocket for them.</> : <><span className="font-semibold">{name(g.from)} has got {name(g.to)}</span>, with an extra day.</>}</p>
+          {mine === g && !flying && <button disabled={act.isPending} onClick={() => act.mutate(crewApi.takeBack)} className="min-h-11 text-base text-white/85 underline underline-offset-4 hover:text-white disabled:opacity-60">Take it back</button>}</div>
+        </div>
+      ))}
+      {canGive && takers.length > 0 && (
+        <div role="group" aria-labelledby="spare">
+          <h3 id="spare" className="text-xl font-bold">You have a day to spare</h3>
+          <p className="mt-1 text-white/85">You’re past your own promise. Give the extra day to someone who’s behind, once a week.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {takers.map((r) => <button key={r.memberId} disabled={act.isPending} onClick={() => act.mutate(() => crewApi.give(r.memberId))} className={`${pill} text-[#07090a] hover:brightness-110`} style={{ background: r.color }}><HandHeartIcon weight="fill" size={20} aria-hidden />I’ve got {firstName(r)}</button>)}
+          </div>
+        </div>
+      )}
+      {toNudge.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {toNudge.map((r) => {
+            const sent = crew.nudged.includes(r.memberId);
+            return <button key={r.memberId} disabled={act.isPending || sent} onClick={() => act.mutate(() => crewApi.nudge(r.memberId))} className={`${pill} bg-white/12 ${sent ? '' : 'hover:bg-white/20'}`}><HandWavingIcon weight="fill" size={20} color={r.color} aria-hidden />{sent ? `${firstName(r)} is nudged` : `Nudge ${firstName(r)}`}</button>;
+          })}
+        </div>
+      )}
+      {!canGive && !mine && !!you?.promise && takers.length > 0 && <p className="text-white/80">Log a day past your own promise and you can give it to someone who’s behind.</p>}
+      {act.error && <p role="alert" className="text-[#ff9aab]">{act.error.message}</p>}
+    </div>
+  );
 }
 
 function Pad({ crew, onWatch }: { crew: CrewData; onWatch: (f: Flight) => void }) {
@@ -51,7 +102,7 @@ function Pad({ crew, onWatch }: { crew: CrewData; onWatch: (f: Flight) => void }
       </div>
 
       <section aria-labelledby="pad" className="glass relative grid overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] md:grid-cols-[1.35fr_1fr]" style={{ background: 'linear-gradient(180deg, #14151a, #08090b)' }}>
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-4/5 md:left-auto md:w-3/4 md:[mask-image:linear-gradient(90deg,transparent,#000_45%)]" style={{ background: glow(f.rows.map((r) => ({ color: r.color, strength: r.promise ? 8 + 30 * Math.min(1, doneBy(r) / r.promise) : 0 }))) }} />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-4/5 md:left-auto md:w-3/4 md:[mask-image:linear-gradient(90deg,transparent,#000_45%)]" style={{ background: glow(f.rows.map((r) => ({ color: r.color, strength: r.promise ? 8 + 30 * (countFor(f, r) / r.promise) : 0 }))) }} />
 
         <div className="relative grid justify-items-center px-6 pt-7 md:order-2 md:content-end md:py-6">
           <div role="progressbar" aria-label="Rocket fuel" aria-valuemin={0} aria-valuemax={f.needed} aria-valuenow={f.fuel} aria-valuetext={`${f.fuel} of ${f.needed} days`}>
@@ -71,28 +122,31 @@ function Pad({ crew, onWatch }: { crew: CrewData; onWatch: (f: Flight) => void }
               <span className="sm:w-20" /><span className="grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(7,2.5rem)] sm:gap-2 lg:grid-cols-[repeat(7,2.9rem)] flex-1 text-center sm:flex-none">{DAYS.map((d, i) => <span key={d} className={i === today ? 'font-bold text-white' : ''}>{d[0]}</span>)}</span>
             </div>
             <ul className="mt-1.5 grid gap-1">
-              {f.rows.map((r) => (
-                <li key={r.memberId}>
+              {f.rows.map((r) => {
+                const gift = giftFrom(f, r), given = gift && spareDay(f, r), got = giftTo(f, r);
+                return <li key={r.memberId}>
                   <button aria-pressed={only === r.memberId} onClick={() => setOnly(only === r.memberId ? null : r.memberId)}
-                    aria-label={`${r.isYou ? 'You' : r.name}: ${doneBy(r)} days logged${r.promise ? `, ${r.promise} promised` : ', no promise yet'}. Show in the rocket`}
+                    aria-label={`${r.isYou ? 'You' : r.name}: ${doneBy(r)} days logged${r.promise ? `, ${r.promise} promised` : ', no promise yet'}${got ? ', plus a day from a crewmate' : ''}${gift ? ', one given to a crewmate' : ''}. Show in the rocket`}
                     className={`flex w-full flex-wrap items-center gap-y-2 rounded-2xl px-2.5 py-2 text-left transition-colors sm:flex-nowrap sm:gap-4 ${only === r.memberId ? 'bg-white/14' : 'hover:bg-white/7'}`}>
                     <span className="flex-1 truncate text-lg font-semibold sm:w-20 sm:flex-none">{firstName(r)}</span>
                     <span className="order-last w-full sm:order-none sm:w-auto grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(7,2.5rem)] sm:gap-2 lg:grid-cols-[repeat(7,2.9rem)]">
                       {r.days.map((on, i) => (
                         <span key={i} className={`grid h-9 place-items-center rounded-[9px] sm:h-10 lg:h-[2.9rem] lg:rounded-[11px] ${on === null ? 'border border-dashed border-white/22' : 'bg-white/9'}`} style={i === today && !on ? { boxShadow: `inset 0 0 0 1.5px ${r.color}` } : undefined}>
-                          {on && (isFuel(r, i)
+                          {on && (isFuel(f, r, i)
                             ? <motion.span className="size-full rounded-[inherit]" style={{ background: r.color, boxShadow: `0 0 16px -2px ${r.color}` }} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', bounce: 0.5, delay: i * 0.04 }} />
+                            : i === given ? <span className="grid size-full place-items-center rounded-[inherit]" style={{ background: r.color, boxShadow: `inset 0 0 0 3px ${f.rows.find((x) => x.memberId === gift!.to)!.color}, inset 0 0 0 5px #0d0e12` }}><HandHeartIcon weight="fill" size={17} color="#07090a" /></span>
                             : <PlusIcon weight="bold" size={15} color={r.color} />)}
                         </span>
                       ))}
                     </span>
-                    <span className="figure text-lg sm:text-xl">{r.promise ? `${Math.min(doneBy(r), r.promise)}/${r.promise}` : '–'}</span>
+                    <span className="figure text-lg sm:text-xl">{r.promise ? `${countFor(f, r)}/${r.promise}` : '–'}</span>
                   </button>
-                </li>
-              ))}
+                </li>;
+              })}
             </ul>
-            {f.rows.some((r) => r.days.some((on, i) => on && !isFuel(r, i))) && <p className="mt-3 flex items-center gap-2 px-2.5 text-white/80"><PlusIcon weight="bold" size={14} aria-hidden />An extra day, on top of the promise</p>}
+            {f.rows.some((r) => r.days.some((on, i) => on && !isFuel(f, r, i) && !(giftFrom(f, r) && i === spareDay(f, r)))) && <p className="mt-3 flex items-center gap-2 px-2.5 text-white/80"><PlusIcon weight="bold" size={14} aria-hidden />An extra day, on top of the promise</p>}
           </div>
+          <Hands crew={crew} />
           {you && !you.promise && <p className="mt-6 px-2.5 text-lg">You have no promise yet, so your days aren’t in the rocket. <Link to="/app" className={textLink}>Make one on Home</Link></p>}
         </div>
       </section>
@@ -110,7 +164,7 @@ function Pad({ crew, onWatch }: { crew: CrewData; onWatch: (f: Flight) => void }
         )}
         <section aria-labelledby="sees" className="glass flex items-start gap-4 rounded-[2rem] p-5 sm:p-7">
           <LockSimpleIcon weight="fill" size={26} className="mt-0.5 shrink-0" aria-hidden />
-          <div><h2 id="sees" className="text-xl font-bold">Your crew sees days, not details</h2><p className="mt-1.5 max-w-md text-white/80">They see your promise and which days you logged something. They never see your trackers, your amounts or what you logged.</p></div>
+          <div><h2 id="sees" className="text-xl font-bold">Your crew sees days, not details</h2><p className="mt-1.5 max-w-md text-white/80">They see your promise, which days you logged something, and any day you give away. They never see your trackers, your amounts or what you logged.</p></div>
         </section>
       </div>
 

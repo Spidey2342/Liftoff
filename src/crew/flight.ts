@@ -3,24 +3,37 @@ import { fade } from '../lib/color';
 
 export const firstName = (r: FlightRow) => (r.isYou ? 'You' : r.name.split(' ')[0]);
 export const doneBy = (r: FlightRow) => r.days.filter(Boolean).length;
-export const leftFor = (r: FlightRow) => Math.max(0, (r.promise ?? 0) - doneBy(r));
-/** Which of someone's logged days went into the rocket. The rest are extra. */
-export const isFuel = (r: FlightRow, day: number) => !!r.days[day] && r.days.slice(0, day + 1).filter(Boolean).length <= (r.promise ?? 0);
+export const giftTo = (f: Flight, r: FlightRow) => f.gifts.find((g) => g.to === r.memberId);
+export const giftFrom = (f: Flight, r: FlightRow) => f.gifts.find((g) => g.from === r.memberId);
+/** Which of someone's logged days went into the rocket. The rest are extra. A day they were given takes one of their places. */
+export const isFuel = (f: Flight, r: FlightRow, day: number) => !!r.days[day] && r.days.slice(0, day + 1).filter(Boolean).length <= (r.promise ?? 0) - (giftTo(f, r) ? 1 : 0);
+/** Days that count for someone: their own, plus one a crewmate gave them. */
+export const countFor = (f: Flight, r: FlightRow) => Math.min(r.promise ?? 0, doneBy(r) + (giftTo(f, r) ? 1 : 0));
+export const leftFor = (f: Flight, r: FlightRow) => (r.promise ?? 0) - countFor(f, r);
+export const loggedToday = (r: FlightRow) => !!r.days[r.days.filter((d) => d !== null).length - 1];
+/** The first day logged past their own promise, or -1. This is the one they can give away. */
+export const spareDay = (f: Flight, r: FlightRow) => (r.promise ? r.days.findIndex((on, i) => on && !isFuel(f, r, i)) : -1);
 /** Everyone whose promise is in the rocket. */
 export const aboard = (f: Flight) => f.rows.filter((r) => r.promise);
 
-export interface Cell { memberId: string; color: string }
+export interface Cell { memberId: string; color: string; /** Who it was given to, if it was a gift. */ forId?: string; ring?: string }
 /** The rocket's squares from the bottom up, in the order the days were logged. null is still empty. */
 export function cellsOf(f: Flight): (Cell | null)[] {
-  const filled: Cell[] = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => f.rows.filter((r) => isFuel(r, d)).map((r) => ({ memberId: r.memberId, color: r.color })));
+  const colorOf = (id: string) => f.rows.find((r) => r.memberId === id)?.color ?? '#ffffff';
+  const filled: Cell[] = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => [
+    ...f.rows.filter((r) => isFuel(f, r, d)).map((r) => ({ memberId: r.memberId, color: r.color })),
+    ...f.gifts.filter((g) => g.day === d).map((g) => ({ memberId: g.from, color: colorOf(g.from), forId: g.to, ring: colorOf(g.to) })),
+  ]);
   return Array.from({ length: f.needed }, (_, i) => filled[i] ?? null);
 }
-/** False once someone has fewer days left than they still need. */
+/** Days this week that someone could still log on. */
+const openDays = (r: FlightRow) => r.days.filter((d) => d === null).length + (loggedToday(r) ? 0 : 1);
+/** Who can't reach their promise alone any more. */
+export const stuck = (f: Flight) => f.rows.filter((r) => leftFor(f, r) > openDays(r));
+/** False once even everyone's extra days couldn't fill the rocket. */
 export function canLaunch(f: Flight) {
-  return f.rows.every((r) => {
-    const today = r.days.filter((d) => d !== null).length - 1;
-    return leftFor(r) <= 6 - today + (r.days[today] ? 0 : 1);
-  });
+  const behind = stuck(f), givers = aboard(f).filter((r) => !giftFrom(f, r) && doneBy(r) + openDays(r) > r.promise!);
+  return behind.length <= givers.length && behind.every((r) => !giftTo(f, r) && leftFor(f, r) - openDays(r) === 1);
 }
 
 /** The rocket's outline for any number of squares, shared by the page and the picture. */

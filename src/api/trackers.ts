@@ -66,6 +66,8 @@ export interface Rewards {
     passLeft: boolean;
   }[];
   promise: {
+    /** First names of crewmates who nudged you today. Empty once you log something. */
+    nudgedBy: string[];
     /** Days a week they promised to log something, 1 to 7, or null without a promise. */
     days: number | null;
     /** Monday first: logged or not, null for days to come. */

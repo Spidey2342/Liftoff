@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { HandshakeIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import { HandWavingIcon, HandshakeIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import { ApiError } from '../api/client';
 import { trackerApi, type Rewards } from '../api/trackers';
@@ -66,6 +66,7 @@ export default function PromiseCard({ promise, covered }: { promise: Rewards['pr
         )}
       </div>
       {save.error && <p role="alert" className="mt-3 text-sm text-[#ff9aab]">Not saved. {save.error.message}</p>}
+      {promise.nudgedBy.length > 0 && <p className="mt-4 flex items-start gap-2.5 border-t border-white/12 pt-4 text-white/90"><HandWavingIcon weight="fill" size={21} color="#ffd338" className="mt-px shrink-0" aria-hidden />{promise.nudgedBy.join(' and ')} nudged you. Log anything today and your square goes in the rocket.</p>}
       {covered.length > 0 && <p className="mt-4 flex items-start gap-2.5 border-t border-white/12 pt-4 text-white/90"><ShieldCheckIcon weight="fill" size={21} color={COLOR} className="mt-px shrink-0" aria-hidden />You missed yesterday, but streak protection covered {covered.length > 2 ? s(covered.length, 'streak') : covered.join(' and ')}. Log today to keep going.</p>}
     </section>
   );

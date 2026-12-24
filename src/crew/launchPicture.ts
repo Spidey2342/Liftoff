@@ -35,6 +35,7 @@ export async function launchPicture(f: Flight) {
     if (!c) return;
     const { x, y } = s.at(i);
     ctx.fillStyle = c.color; ctx.shadowColor = c.color; ctx.shadowBlur = 26; ctx.beginPath(); ctx.roundRect(x, y, s.size, s.size, 5); ctx.fill(); ctx.shadowBlur = 0;
+    if (c.ring) for (const [color, line, inset] of [['#0d0e12', 5.5, 2], [c.ring, 3, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = line; ctx.beginPath(); ctx.roundRect(x + inset, y + inset, s.size - inset * 2, s.size - inset * 2, 4); ctx.stroke(); }
   });
   ctx.restore();
   text(`Flight ${f.number} launched`, W / 2, 1140, 78, 780, 'center');

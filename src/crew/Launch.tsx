@@ -37,7 +37,7 @@ export default function Launch({ flight, onClose }: { flight: Flight; onClose: (
           <CrewRocket cells={cellsOf(flight)} colors={colors} burning className="h-full max-w-[80vw]" />
         </motion.div>
         <motion.h2 id="launch-title" {...rise(1.1)} className="display mt-3 text-[clamp(2.4rem,7vw,5.5rem)]">Flight {flight.number} is up</motion.h2>
-        <motion.p {...rise(1.25)} className="mt-3 max-w-2xl text-lg text-white/90">{crew.length > 1 ? `All ${crew.length} of you kept your promise. That’s ${flight.needed} days of showing up.` : `You kept your promise: ${flight.needed} days of showing up.`}</motion.p>
+        <motion.p {...rise(1.25)} className="mt-3 max-w-2xl text-lg text-white/90">{flight.gifts.length ? `You got each other there: ${flight.needed} days of showing up, ${flight.gifts.length === 1 ? 'one' : flight.gifts.length} of them given to a crewmate.` : crew.length > 1 ? `All ${crew.length} of you kept your promise. That’s ${flight.needed} days of showing up.` : `You kept your promise: ${flight.needed} days of showing up.`}</motion.p>
         <motion.ul {...rise(1.4)} className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 font-semibold">
           {crew.map((r) => <li key={r.memberId} className="flex items-center gap-2"><span className="size-4 rounded-[5px]" style={{ background: r.color, boxShadow: `0 0 14px ${r.color}` }} aria-hidden />{firstName(r)}</li>)}
         </motion.ul>

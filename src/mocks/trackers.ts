@@ -7,11 +7,12 @@ import {
 import { BADGES, type Stats } from './badges';
 import { monday, pickWeek, recapOf } from './recap';
 import { crewOf } from './crew';
+import { countFor, giftFrom, leftFor, loggedToday, spareDay } from '../crew/flight';
 import { DEMO_LOGIN, currentAccount, fail } from './auth';
 
 /** Demo trackers, kept in this browser per account. The real backend replaces this whole file. */
 interface Saved { id: string; /** Which ready-made tracker it came from, if any. */ template?: CatalogId; /** What the person set in the form. */ custom?: TrackerInput; /** Comes with invented history. */ seeded: boolean; date?: string; logs: (Log & { day: string })[] }
-interface Book { startPoints: number; trackers: Saved[]; /** Each change of promise and the Monday it counts from, oldest first. */ promises?: { from: string; days: number | null }[]; /** First look at the crew today, in ms. */ crewSeen?: { day: string; at: number }; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
+interface Book { startPoints: number; trackers: Saved[]; /** Each change of promise and the Monday it counts from, oldest first. */ promises?: { from: string; days: number | null }[]; /** First look at the crew today, in ms. */ crewSeen?: { day: string; at: number }; /** The extra day given to a crewmate, and the Monday of that week. */ gift?: { week: string; to: string; day: number }; /** Givers whose day helped launch that week's rocket. */ landed?: { week: string; from: string[] }; nudges?: { day: string; to: string; at: number }[]; /** logId is the log that earned it, so undoing that log takes the badge back. */ badges?: Record<string, { at: string; logId?: string }> }
 
 const ICON: Record<CatalogId, IconName> = {
   revenue: 'money', calls: 'phone', run: 'run', insta: 'hand', savings: 'savings', food: 'food', invoices: 'receipt', pages: 'book',
@@ -86,7 +87,9 @@ function promiseOf(book: Book, built: ApiTracker[]): Rewards['promise'] {
   const week = daysIn(0);
   let weeks = +kept(0);
   for (let w = 1; w < 27 && kept(w); w++) weeks++;
-  return { days: promisedIn(book, 0), week: Array.from({ length: 7 }, (_, d) => week[d] ?? null), done: week.filter(Boolean).length, weeks: promisedIn(book, 0) ? weeks : 0 };
+  const days = promisedIn(book, 0), done = week.filter(Boolean).length;
+  const nudgedBy = book.crewSeen && days && done < days && !week[weekday] ? ['Kojo'] : []; // invented, once you've met the crew
+  return { nudgedBy, days, week: Array.from({ length: 7 }, (_, d) => week[d] ?? null), done, weeks: days ? weeks : 0 };
 }
 function stats(book: Book, built = book.trackers.map(build)): Stats {
   const points = pointsOf(book), up = built.filter((t) => t.direction === 'up');
@@ -136,12 +139,36 @@ function problem(b: TrackerInput, kept?: ApiTracker) {
 const kept = (book: Book) => { const p = promiseOf(book, book.trackers.map(build)); return !!p.days && p.done >= p.days; };
 
 const DEMO_MATE_ARRIVES = 9000; // ms after today's first look at the crew
+const DEMO_NUDGE_ANSWERED = 5000;
 function crewFor(user: { id: string; name: string }, book: Book) {
   const built = book.trackers.map(build), weekday = TODAY % 7;
   return crewOf({
     id: user.id, name: user.name,
     week: (w) => ({ promise: promisedIn(book, w), days: Array.from({ length: 7 }, (_, d) => (!w && d > weekday ? null : built.some((t) => t.history[TODAY - weekday - w * 7 + d]))) }),
-  }, book.crewSeen?.day === localDay() && Date.now() - book.crewSeen.at > DEMO_MATE_ARRIVES);
+  }, {
+    lastIsIn: book.crewSeen?.day === localDay() && Date.now() - book.crewSeen.at > DEMO_MATE_ARRIVES,
+    gift: book.gift?.week === monday(0) ? { to: book.gift.to, day: book.gift.day } : undefined,
+    landed: book.landed?.week === monday(0) ? book.landed.from : [],
+    nudges: (book.nudges ?? []).filter((n) => n.day >= monday(0)).map((n) => ({ to: n.to, weekday: weekday - daysAgo(n.day), answered: Date.now() - n.at > DEMO_NUDGE_ANSWERED })),
+  });
+}
+/** The crew to send. Also notes which gifts helped launch the rocket, so they stay in it. */
+function crewReply(user: { id: string; name: string }, book: Book) {
+  const crew = crewFor(user, book), { launchedOn, gifts } = crew.flight, from = launchedOn === null ? [] : gifts.map((g) => g.from);
+  if ((book.landed?.from ?? []).join() !== from.join() || (from.length && book.landed?.week !== monday(0))) { book.landed = { week: monday(0), from }; save(user.id, book); }
+  return HttpResponse.json({ crew });
+}
+/** The crew now, you in it, and the crewmate a request is about. */
+async function withMate(request: Request) {
+  const user = await currentAccount();
+  if (!user) return { bad: signedOut() };
+  const { to } = (await request.json()) as { to: string };
+  await delay(200);
+  const book = load(user), flight = crewFor(user, book).flight;
+  const you = flight.rows.find((r) => r.isYou)!, mate = flight.rows.find((r) => r.memberId === to && !r.isYou);
+  if (!mate) return { bad: missing() };
+  if (flight.launchedOn !== null || !leftFor(flight, mate)) return { bad: fail(409, 'not_needed', `${mate.name.split(' ')[0]} doesn’t need it any more.`) };
+  return { user, book, flight, you, mate };
 }
 
 const signedOut = () => fail(401, 'signed_out', 'You’ve been signed out. Sign in again to carry on.');
@@ -220,7 +247,41 @@ export const trackerHandlers = [
     await delay(150);
     const book = load(user);
     if (book.crewSeen?.day !== localDay()) { book.crewSeen = { day: localDay(), at: Date.now() }; save(user.id, book); }
-    return HttpResponse.json({ crew: crewFor(user, book) });
+    return crewReply(user, book);
+  }),
+
+  http.post('/api/crew/gift', async ({ request }) => {
+    const m = await withMate(request);
+    if (m.bad) return m.bad;
+    if (spareDay(m.flight, m.you) < 0) return fail(409, 'no_spare_day', 'You need a day past your own promise first.');
+    if (giftFrom(m.flight, m.you)) return fail(409, 'already_given', 'You’ve already given a day this week.');
+    if (countFor(m.flight, m.mate) > m.mate.days.filter(Boolean).length) return fail(409, 'not_needed', 'Someone already gave them a day this week.');
+    m.book.gift = { week: monday(0), to: m.mate.memberId, day: TODAY % 7 };
+    save(m.user.id, m.book);
+    return crewReply(m.user, m.book);
+  }),
+
+  http.delete('/api/crew/gift', async () => {
+    const user = await currentAccount();
+    if (!user) return signedOut();
+    await delay(200);
+    const book = load(user);
+    if (crewFor(user, book).flight.launchedOn !== null) return fail(409, 'already_launched', 'The rocket has launched, so that day is spent.');
+    delete book.gift;
+    save(user.id, book);
+    return crewReply(user, book);
+  }),
+
+  http.post('/api/crew/nudges', async ({ request }) => {
+    const m = await withMate(request);
+    if (m.bad) return m.bad;
+    if (loggedToday(m.mate)) return fail(409, 'not_needed', 'They’ve already logged today.');
+    // Once a day per person. Nudging again changes nothing.
+    const week = (m.book.nudges ?? []).filter((n) => n.day >= monday(0));
+    if (!week.some((n) => n.to === m.mate.memberId && n.day === localDay())) week.push({ day: localDay(), to: m.mate.memberId, at: Date.now() });
+    m.book.nudges = week;
+    save(m.user.id, m.book);
+    return crewReply(m.user, m.book);
   }),
 
   http.put('/api/me/promise', async ({ request }) => {

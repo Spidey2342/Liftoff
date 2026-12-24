@@ -43,6 +43,9 @@ All of these need a signed-in user, and answer `401 signed_out` without one. A u
 | `GET /me/rewards` | | `200 rewards` | |
 | `GET /me/recap?week=` | | `200 recap`. `week` is a Monday, `YYYY-MM-DD` | `404 not_found` |
 | `GET /crew` | | `200 { crew }`, or `crew: null` without one | |
+| `POST /crew/gift` | `to`, a member id | `200 { crew }` | `404`, `409 not_needed`, `409 no_spare_day`, `409 already_given` |
+| `DELETE /crew/gift` | | `200 { crew }` | `409 already_launched` |
+| `POST /crew/nudges` | `to`, a member id | `200 { crew }`, also if already nudged today | `404`, `409 not_needed` |
 | `PUT /me/promise` | `days`, 1 to 7, or `null` to stop | `200 rewards` | `422 invalid_input` |
 | `POST /trackers` | tracker input | `201 { tracker }` | `422 invalid_input` |
 | `PATCH /trackers/:id` | tracker input | `200 { tracker }`, history kept | `404`, `422 invalid_input` |
@@ -103,7 +106,7 @@ Types are in `src/api/recap.ts`, and the demo rules and wording are in `src/mock
 
 ## Weekly promise
 
-- **`promise`** in `rewards` is `{ days, week, done, weeks }`. Any log on any tracker makes that day count.
+- **`promise`** in `rewards` is `{ days, week, done, weeks, nudgedBy }`. Any log on any tracker makes that day count.
 - **Changing it** counts from this week's Monday. Keep the old value for earlier weeks, so past recaps don't change.
 - **`weeks`** is how many were kept in a row. A current week that isn't kept yet doesn't reset it.
 - **`earned.promiseKept`** is `true` only on the log that met the promise.
@@ -113,8 +116,12 @@ Types are in `src/api/recap.ts`, and the demo rules and wording are in `src/mock
 Types are in `src/api/crew.ts`. The launch rule is `toFlight` in `src/mocks/crew.ts`, and the crewmates there are invented.
 
 - **A flight** is one Monday-to-Sunday week. `needed` is everyone's weekly promises added up.
-- **`fuel`** counts each person's logged days, **up to their own promise**. Extra days are shown but don't fill in for anyone else.
-- **It launches** on the first day everyone has kept their promise. Someone without a promise adds nothing, and the rocket doesn't wait for them.
+- **`fuel`** counts each person's logged days, **up to their own promise**. Extra days are shown, and one a week can be given to a crewmate.
+- **It launches** on the first day every promise is filled, by people's own days plus given ones. Someone without a promise adds nothing, and the rocket doesn't wait for them.
+- **Gifts ("I've got you"):** someone past their own promise can give one extra day a week to a crewmate who is still short. Nobody can receive more than one a week. Store who gave, to whom and on which day.
+- **A gift counts** only while the giver is past their promise and the receiver is short. If the receiver catches up, or the giver undoes the log, it stops counting, and the giver can give again. Send only the ones that count in `flight.gifts`. Once the rocket is up, nothing can be given or taken back, and the gifts in it stay even if the receiver logs later.
+- **A gift fills the rocket only.** It never changes anyone's own weekly promise, streaks or logged days.
+- **Nudges:** once a day from one person to another, and only to someone who still needs days and hasn't logged today. `crew.nudged` lists who you nudged today. The person nudged gets your first name in `rewards.promise.nudgedBy`, which is empty once they log. A push notification or email can come later.
 - **Privacy:** send only each member's name, colour, promise and which days they logged anything. Never send crewmates' trackers, amounts or notes, not even their names or counts. Logging a private tracker still lights the day.
 - **Days:** use each member's own timezone for their squares.
 - **`earned.crewLaunched`** is `true` only on the log that filled the rocket.

@@ -25,7 +25,7 @@ export default function CrewRocket({ cells, colors, only, burning = false, class
       <path d={s.hull} fill="#0d0e12" /><path d={s.hull} fill={`url(#${id}h)`} stroke={`url(#${id}r)`} strokeWidth="1.6" />
       <circle cx={s.window.x} cy={s.window.y} r={s.window.r} fill="#1c1e25" stroke="#e9ebf0" strokeWidth="3" />
       {cells.map((cell, i) => {
-        const { x, y } = s.at(i), quiet = !!only && cell?.memberId !== only, delay = only ? 0 : Math.min(i * 0.045, 0.9);
+        const { x, y } = s.at(i), quiet = !!only && cell?.memberId !== only && cell?.forId !== only, delay = only ? 0 : Math.min(i * 0.045, 0.9);
         return (
           <g key={i} transform={`translate(${x} ${y})`}>
             <rect width={s.size} height={s.size} rx="5" fill="#fff" fillOpacity=".09" />
@@ -34,6 +34,7 @@ export default function CrewRocket({ cells, colors, only, burning = false, class
                 <rect width={s.size} height={s.size} rx="5" fill={cell.color} filter={`url(#${id}b)`} opacity=".55" />
                 <rect width={s.size} height={s.size} rx="5" fill={cell.color} />
                 <rect x="1.5" y="1.5" width={s.size - 3} height="7" rx="3.5" fill={mix(cell.color, 55, '#ffffff')} opacity=".6" />
+                {cell.ring && <><rect x="2" y="2" width={s.size - 4} height={s.size - 4} rx="3.5" fill="none" stroke="#0d0e12" strokeWidth="5.5" /><rect x="1.5" y="1.5" width={s.size - 3} height={s.size - 3} rx="4" fill="none" stroke={cell.ring} strokeWidth="3" /></>}
               </motion.g>
             )}
           </g>
