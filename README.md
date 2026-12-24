@@ -1,1 +1,35 @@
 # Liftoff
+
+A goal tracker for entrepreneurs that feels like a game. Track money, goals, health and silly things with one tap, and watch your rocket climb.
+
+This is the web frontend. It runs entirely on demo data, kept in your browser. There is no backend yet.
+
+## Run it
+
+You need Node.js 22 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Open the address it prints. On the sign-in page, **Use the demo account** gives you months of sample history.
+
+`npm run build` makes the production version in `dist`.
+
+## Connect a backend
+
+[API.md](API.md) lists every request the app makes. Build those, then set `VITE_API_URL` in `.env.local` and the demo data switches off.
+
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `src/pages` | The screens |
+| `src/sections` | Landing page sections |
+| `src/home`, `src/auth` | Pieces of the app and the account pages |
+| `src/components` | Shared cards, grids and graphs |
+| `src/api` | Requests and their types |
+| `src/mocks` | The demo backend, to be replaced by the real one |
+
+Built with React, TypeScript, Vite, Tailwind, Motion, three.js and Mock Service Worker.

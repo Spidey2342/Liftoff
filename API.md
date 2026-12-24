@@ -1,0 +1,100 @@
+# API
+
+The app calls these endpoints. Today the files in `src/mocks` answer them with demo data. To switch to the real backend, set `VITE_API_URL` in `.env.local`.
+
+# Accounts
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /auth/session` | | `200 { user }`, or `{ user: null }` when signed out | |
+| `POST /auth/sign-up` | `name, email, password` | `201 { user }`, signed in | `409 email_taken`, `422 invalid_input` |
+| `POST /auth/sign-in` | `email, password` | `200 { user }` | `401 invalid_credentials` |
+| `POST /auth/sign-out` | | `204` | |
+| `POST /auth/forgot-password` | `email` | `202 {}`, always the same | |
+| `POST /auth/reset-password` | `token, password` | `204`, all sessions ended | `400 invalid_token`, `422 invalid_input` |
+| `PATCH /me` | `name` | `200 { user }` | `401 signed_out`, `422 invalid_input` |
+| `POST /me/email` | `email, password` | `200 { user }` | `401 signed_out`, `403 wrong_password`, `409 email_taken`, `422 invalid_input` |
+| `POST /me/password` | `current, next` | `204` | `401 signed_out`, `403 wrong_password`, `422 invalid_input` |
+| `POST /me/delete` | `password` | `204`, signed out | `401 signed_out`, `403 wrong_password` |
+
+`user` is `{ "id": "...", "name": "Ama Mensah", "email": "ama@example.com" }`.
+
+Errors look like `{ "error": { "code": "email_taken", "message": "That email already has an account." } }`. The message is shown to the user as written.
+
+## Notes for the backend
+
+- **Session:** the app sends cookies (`credentials: 'include'`) and never handles a token. Use an `HttpOnly`, `Secure`, `SameSite` cookie. If the API is on another origin, CORS must name the app's origin and allow credentials, and state-changing requests need CSRF protection. For bearer tokens instead, change `src/api/client.ts` only.
+- **Reset email:** link to `/reset-password?token=...`. Tokens should work once and expire (the demo uses 30 minutes).
+- **`demoToken`:** the demo returns this from `forgot-password` because it can't send email. **Never return it from the real API.**
+- **Changing email:** the demo switches at once. For real accounts, confirm the new address with a link before switching, and tell the old address. The app will need a "check your inbox" message for that.
+- **Changing password:** end every other session, keep this one, and cancel any open reset link.
+- **Deleting an account:** delete its trackers, logs, points and badges too, and end every session.
+- **`demo_account`:** a demo-only error that protects the demo button. The real API doesn't need it.
+- **Rate limits:** needed on sign-in, sign-up, forgot-password and every request that checks a password. The demo has none.
+- **Passwords:** 8 characters minimum, matching the form.
+
+# Trackers, logs and rewards
+
+All of these need a signed-in user, and answer `401 signed_out` without one. A user can only ever see or change their own trackers.
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /trackers` | | `200 { trackers }` | |
+| `GET /me/rewards` | | `200 rewards` | |
+| `GET /me/recap?week=` | | `200 recap`. `week` is a Monday, `YYYY-MM-DD` | `404 not_found` |
+| `POST /trackers` | tracker input | `201 { tracker }` | `422 invalid_input` |
+| `PATCH /trackers/:id` | tracker input | `200 { tracker }`, history kept | `404`, `422 invalid_input` |
+| `DELETE /trackers/:id` | | `204`. Its logs go too, but the points earned stay | `404` |
+| `POST /packs/:pack` | | `201 { trackers }`, the full list. Pack is `money`, `goals`, `health` or `crazy` | `404 not_found` |
+| `POST /trackers/:id/logs` | `id, value, timeZone` | `201 { tracker, rewards, earned }` | `404`, `409 already_logged`, `422 invalid_input` |
+| `DELETE /trackers/:id/logs/:logId` | | `200 { tracker, rewards }`, points taken back | `404` |
+
+Exact types are in `src/api/trackers.ts` and `src/lib/trackers.ts`.
+
+```json
+{
+  "id": "t1", "name": "Revenue", "type": "money", "currency": "GHS",
+  "direction": "up", "isPrivate": true, "color": "#4dff6a", "icon": "money",
+  "target": 1000000, "step": 20000,
+  "current": 620000, "progress": 0.62, "streak": 3,
+  "todayLogs": [{ "id": "uuid", "value": 20000, "at": "2026-12-24T09:12:00Z" }],
+  "history": [0, 20000, 0, 40000]
+}
+```
+
+**Tracker input** is `type, name, direction, isPrivate, color, icon`, plus:
+
+| Type | Also send |
+|---|---|
+| money | `target`, `step` |
+| number | `target`, `step`, `unit` (may be empty) |
+| streak | `target`, in days |
+| countdown | `date`, as `YYYY-MM-DD` |
+| yesno, rating | nothing |
+
+Names are up to 40 characters, and `type` can't change after creation. `icon` and `color` must be from the lists in `src/api/trackers.ts`. Check everything again on the server.
+
+- **Money** is whole pesewas: `620000` is GHS 6,200.
+- **`history`** is one total per day, oldest first, **ending today**, at least 196 days (28 weeks). Fill quiet days with `0`.
+- **`current`** by type: money and number, this calendar month's total; rating, this month's average; streak and yesno, days in a row; countdown, days left.
+- **`progress`** is 0 to 1. For `"direction": "down"`, `target` is a limit: progress stays 1 until it is passed, then falls.
+- **`step`** is what one tap records.
+- **Once a day:** yesno, streak, countdown and rating take one log a day.
+- **Log ids come from the app.** If the same `id` arrives twice, return the same result without counting it again.
+- **Days follow the user's `timeZone`**, so 11:30pm counts for that evening.
+- **`rewards`** is `{ points, level, pointsPerLevel, altitude, streaks, badges }`. `altitude` is 0 to 1, the average progress, and sets how high the rocket flies. The demo gives 10 points a log and a level every 100.
+- **`earned`** is `{ points, levelUp, goalReached, overLimit, badges }`, where `badges` lists the names just unlocked. It tells the app when to celebrate, so send `true` only on the log that caused it.
+- **`streaks`** is `{ trackerId, current, best }` for every tracker without a limit. A streak is days in a row with a log. If today has no log yet, count up to yesterday: the day isn't over.
+- **`badges`** lists all of them, earned or not: `{ id, name, text, earnedAt, now, target }`. `earnedAt` is `null` until earned. The rules are in `src/mocks/badges.ts`. A badge stays once earned, unless the log that earned it is undone.
+
+## Weekly recap
+
+Types are in `src/api/recap.ts`, and the demo rules and wording are in `src/mocks/recap.ts`.
+
+- **Weeks run Monday to Sunday** in the user's timezone. This request needs their timezone too: save it from their latest log, or agree a parameter.
+- **Without `week`**, send last week if anything was logged in it, otherwise this week so far.
+- **A square** is one tracker logged on one day, however many times.
+- **`squares` and `trackers[].days`** use `null` for days that haven't happened yet.
+- **`previous` and `next`** are Mondays, or `null` when there is nothing to show.
+- **`canShare`** must be `false` if any private tracker went into a card, totals included. The share picture is drawn in the browser from non-private trackers only.
+- **`big`** is drawn in pixels: digits, capitals and full stops only.
