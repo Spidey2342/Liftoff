@@ -29,11 +29,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
-  "msw": {
-    "workerDirectory": [
-      "public"
-    ]
-  },
   "devDependencies": {
     "@csstools/postcss-cascade-layers": "^6.0.2",
     "core-js": "^3.52.0",

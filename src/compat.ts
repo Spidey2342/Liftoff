@@ -10,9 +10,7 @@ import 'core-js/actual/object/has-own';
 import 'core-js/actual/promise/with-resolvers';
 import 'core-js/actual/url/can-parse';
 
-/** The demo worker runs apart from the page, so it has to be told separately. */
-export const oldCrypto = !crypto.randomUUID;
-if (oldCrypto) {
+if (!crypto.randomUUID) {
   crypto.randomUUID = () => {
     const b = crypto.getRandomValues(new Uint8Array(16));
     b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
@@ -42,6 +40,3 @@ if (!('showModal' in document.createElement('dialog'))) {
   proto.close = function () { this.removeAttribute('open'); };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector('dialog[open]')?.removeAttribute('open'); });
 }
-
-// The demo server mentions this while loading but never uses it here. Without it, Firefox before 102 can't load the demo at all.
-if (!('TransformStream' in globalThis)) (globalThis as { TransformStream?: unknown }).TransformStream = class {};

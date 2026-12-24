@@ -32,7 +32,7 @@ Open the address it prints. On the sign-in page, **Use the demo account** gives 
 | `src/api` | Requests and their types |
 | `src/mocks` | The demo backend, to be replaced by the real one |
 
-Built with React, TypeScript, Vite, Tailwind, Motion, three.js and Mock Service Worker.
+Built with React, TypeScript, Vite, Tailwind, Motion, three.js and MSW, which answers demo requests inside the page (no service worker).
 
 ## Older browsers
 
