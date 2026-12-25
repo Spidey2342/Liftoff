@@ -10,8 +10,9 @@ export default function AppPreview() {
   const { pack, loadPack, trackers, selected, select, checkIn, points, level, altitude, notice, undo } = useDemo();
   const pct = Math.round(altitude * 100);
 
+  // No backdrop blur here: the light behind is already soft, and blurring an area this big makes scrolling stutter.
   return (
-    <div className="glass glass-blur rounded-[2rem] p-3 sm:rounded-[2.75rem] sm:p-5">
+    <div className="glass rounded-[2rem] p-3 sm:rounded-[2.75rem] sm:p-5">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-1 pb-4 sm:px-2">
         <div role="group" aria-label="Starter pack" className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
           {(Object.keys(PACKS) as PackId[]).map((id) => (
